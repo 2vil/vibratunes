@@ -107,6 +107,7 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 			['settings.themes.classic_player', 'settings.themes.classic_player_hint'],
 			['settings.themes.cover_lyric', 'settings.themes.cover_lyric_hint'],
 			['settings.themes.cover_lyric_romanized', 'settings.themes.cover_lyric_romanized_hint'],
+			['settings.themes.player_album', 'settings.themes.player_album_hint'],
 			['settings.themes.open_player', 'settings.themes.open_player_hint'],
 			['settings.themes.empty_click_player', 'settings.themes.empty_click_player_hint'],
 			['settings.themes.tabbed_player', 'settings.themes.tabbed_player_hint'],
@@ -179,7 +180,25 @@ const TABLE: [SettingsTab, K | null, Row[]][] = [
 	],
 	['playback', 'settings.sections.advanced', [['settings.general.stream_clients']]],
 
+	['contributing', 'limusic.drafts.title', [['limusic.drafts.title', 'limusic.drafts.hint']]],
+
 	['hotkeys', null, [['settings.hotkeys.enable', 'settings.hotkeys.description']]],
+	[
+		'hotkeys',
+		'settings.hotkeys.section_library',
+		[
+			[
+				'settings.hotkeys.target_playlist',
+				'settings.hotkeys.target_playlist_hint',
+				'settings.hotkeys.enable'
+			],
+			[
+				'settings.hotkeys.playlist_notify',
+				'settings.hotkeys.playlist_notify_hint',
+				'settings.hotkeys.enable'
+			]
+		]
+	],
 
 	[
 		'discord',

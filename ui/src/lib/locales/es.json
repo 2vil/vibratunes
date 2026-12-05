@@ -46,7 +46,7 @@
 		"maximize": "Maximizar",
 		"try_again": "Intentar de nuevo",
 		"sign_in_google": "Iniciar sesión con Google",
-		"public": "Público",
+		"public": "Pública",
 		"sorting": "Ordenando…",
 		"type_to_search": "Escribe para buscar.",
 		"nothing_quick": "Nada rápido para eso.",
@@ -63,7 +63,7 @@
 		"play_all": "Reproducir todo",
 		"top_result": "Resultado principal",
 		"all_results_for": "Todos los resultados de \"{query}\"",
-		"refresh": "Actualizar",
+		"refresh": "Refrescar",
 		"videos": "Videos",
 		"restore": "Restaurar"
 	},
@@ -90,7 +90,7 @@
 		"saved_accounts_hint": "Elige una cuenta guardada para cambiar a esta.",
 		"no_channels": "YouTube no devolvió ningún canal seleccionable.",
 		"stats": "Estadísticas",
-		"discord": "Únete al Discord de Limusic"
+		"discord": "Únete al Discord de Vibratunes"
 	},
 	"player": {
 		"play": "Reproducir",
@@ -161,7 +161,7 @@
 		"skip_back": "Retroceder {seconds} segundos",
 		"skip_forward": "Avanzar {seconds} segundos",
 		"speed": "Velocidad de reproducción",
-		"live": "En directo",
+		"live": "En vivo",
 		"link_playing_on": "Reproduciendo en {name}",
 		"link_paused_on": "Pausado en {name}",
 		"link_continue_here": "Continuar aquí",
@@ -173,7 +173,11 @@
 		"devices_this_computer_hint": "Se reproduce aquí",
 		"devices_playing_here": "Reproduciendo aquí",
 		"devices_paused": "Pausado",
-		"karaoke": "Karaoke: eliminar voces"
+		"karaoke": "Karaoke: eliminar voces",
+		"shuffle_hint": "Estas canciones en orden aleatorio",
+		"dynamic_shuffle": "Aleatorio dinámico",
+		"dynamic_shuffle_hint": "Mezclado con canciones que te pueden gustar",
+		"suggested": "Sugeridos por el aleatorio dinámico"
 	},
 	"home": {
 		"good_morning": "Buenos días",
@@ -292,7 +296,7 @@
 		"saved_in_one": "Guardada en {playlist}",
 		"saved_in_many": "Guardada en {count} playlists",
 		"saved_in_more": "y {count} más",
-		"subscriptions_tab": "Subscripciones",
+		"subscriptions_tab": "Suscripciones",
 		"no_subscriptions": "Aún no te has suscrito a nadie. Suscríbete a un artista desde su pagina y guárdalos aquí.",
 		"suggestions": "Sugerencias",
 		"suggestions_hint": "Basado en lo que hay en esta playlist",
@@ -338,7 +342,7 @@
 			"scrobbling": "Scrobbleo",
 			"scrobbling_hint": "Lo que el scrobbleo envía y lo que cuenta como reproducción.",
 			"devices": "Dispositivos",
-			"devices_hint": "Controla este dispositivo desde Vibratunes en tu celular.",
+			"devices_hint": "Controla esta computadora desde Vibratunes en tu teléfono.",
 			"contributing": "Contribuir",
 			"contributing_hint": "Tu cuenta de Vibratunes Lyrics, y como agregar letras."
 		},
@@ -436,7 +440,7 @@
 			"app_icon_filter": "Imagen PNG",
 			"zoom": "Escala de la interfaz",
 			"zoom_hint": "Escala todo en la ventana. Los atajos para hacer zoom también lo cambian, y se recuerda entre reinicios.",
-			"mode": "Claro o oscuro",
+			"mode": "Claro u oscuro",
 			"mode_hint": "El sistema sigue la configuración de su equipo y cambia junto con ella.",
 			"mode_light": "Claro",
 			"mode_dark": "Oscuro",
@@ -490,7 +494,9 @@
 			"cover_lyric_romanized": "Letra romanizada bajo la carátula",
 			"cover_lyric_romanized_hint": "La línea de letra bajo la carátula muestra la romanización en lugar de la escritura original, en las canciones que la tienen. La pestaña de letras mantiene su propio interruptor Romanizada. Solo en el nuevo diseño.",
 			"cover_lyric": "Linea de letras debajo de la carátula",
-			"cover_lyric_hint": "Muestra la linea cantada entre la carátula y el título de la canción, para canciones con letras sincronizadas. Cliquearla abre las letras. Solo en el nuevo diseño."
+			"cover_lyric_hint": "Muestra la linea cantada entre la carátula y el título de la canción, para canciones con letras sincronizadas. Cliquearla abre las letras. Solo en el nuevo diseño.",
+			"player_album": "Álbum y año bajo el título",
+			"player_album_hint": "Muestra el álbum y fecha de lanzamiento de la canción después de los artistas. Cliquear el álbum lo abre. Solo en el nuevo diseño."
 		},
 		"playback": {
 			"audio_quality": "Calidad de audio",
@@ -547,12 +553,13 @@
 			"lyrics_prefer_words": "Preferir letras palabra por palabra",
 			"lyrics_prefer_words_hint": "Las letras palabra por palabra de cualquier fuente tienen prioridad sobre las sincronizadas línea por línea de una fuente situada por encima. La primera vez que suena una canción, sus letras pueden tardar unos segundos más en aparecer.",
 			"auto_pause_other_audio": "Pausar cuando otras aplicaciones reproducen medios",
-			"auto_pause_other_audio_hint": "Pausa mientras otra aplicación, como una pestaña de navegador o un reproductor de video, reproducen medios, y se reproduce cuando paran. Sonidos de notificación o juegos no cuentan."
+			"auto_pause_other_audio_hint": "Pausa mientras otra aplicación, como una pestaña de navegador o un reproductor de video, reproducen medios, y se reproduce cuando paran. Sonidos de notificación o juegos no cuentan.",
+			"crossfade_lyrics_paused": "En pausa mientras editas o revisas letras para que el final de la canción no se corte."
 		},
 		"data": {
 			"clear_cache_button": "Limpiar caché",
 			"used": "Espacio usado",
-			"used_hint": "Todo lo que Limusic almacena en esta computadora.",
+			"used_hint": "Todo lo que Vibratunes almacena en esta computadora.",
 			"library": "Biblioteca y configuraciones",
 			"library_hint": "Tus configuraciones, historial de reproducciones, letras guardadas y biblioteca local de música.",
 			"audio": "Caché de audio",
@@ -564,7 +571,7 @@
 			"web": "Imágenes y caché web",
 			"web_hint": "Carátula y otros archivos que la ventana de la app ha cargado, guardados por el motor web de tu sistema.",
 			"other": "Otro",
-			"other_hint": "Registros, carátulas de tus archivos locales y archivos pequeños que Limusic necesita para reproducir canciones."
+			"other_hint": "Registros, carátulas de tus archivos locales y archivos pequeños que Vibratunes necesita para reproducir canciones."
 		},
 		"about": {
 			"description": "Un reproductor de música de escritorio hermoso, rápido y ligero, impulsado por Tauri y Svelte.",
@@ -685,7 +692,7 @@
 			"action_seek_backward": "Retroceder",
 			"action_seek_backward_hint": "Salta 10 segundos atrás en la pista.",
 			"action_toggle_shuffle": "Aleatorio",
-			"action_toggle_shuffle_hint": "Alterna el modo aleatorio para la cola.",
+			"action_toggle_shuffle_hint": "Cambia la cola entre aleatorio, aleatorio dinámico o desactivado.",
 			"action_toggle_repeat": "Repetición",
 			"action_toggle_repeat_hint": "Modo de repetición: desactivado, todo, uno.",
 			"action_show_app": "Mostrar la aplicación",
@@ -778,10 +785,10 @@
 		"devices": {
 			"title": "Reproduce en donde sea",
 			"subtitle": "Tus dispositivos se controlan entre si, la música se mueve entre ellos.",
-			"intro": "Enlaza Vibratunes en tu celular: cada uno muestra y controla lo que el otro reproduce y la música se mueve al que tu elijas.",
-			"link_phone": "Enlaza un celular",
-			"link_another": "Enlaza otro celular",
-			"step_open": "En tu celular, abre Vibratunes: Configuración › Integraciones › Dispositivos",
+			"intro": "Enlaza Vibratunes en tu teléfono: cada uno muestra y controla lo que el otro reproduce y la música se mueve al que tu elijas.",
+			"link_phone": "Enlaza un dispositivo",
+			"link_another": "Enlaza otro dispositivo",
+			"step_open": "En tu dispositivo móvil, abre Vibratunes: Configuración › Dispositivos",
 			"step_type": "Escribe este código",
 			"custom_server": "En este servidor, escribe {invite}",
 			"expires_in": "Expira en {time}",
@@ -800,7 +807,7 @@
 			"ready": "Listo",
 			"remote_for": "Controlando {name}",
 			"play_here": "Reproducir aquí",
-			"play_on_phone": "Reproducir en el celular",
+			"play_on_phone": "Reproducir en el teléfono",
 			"more": "Más",
 			"unlink": "Desenlazar",
 			"unlink_title": "¿Quieres desenlazar {name}?",
@@ -832,7 +839,14 @@
 			"artwork_note": "La portada se aplica aquí de inmediato y se sube a YouTube Music en segundo plano. JPEG o PNG cuadrados funcionan mejor.",
 			"pick_artwork": "Elegir portada de la lista",
 			"image_filter": "Imágenes",
-			"local_artwork_note": "La portada se mantiene en este dispositivo. Un JPEG o PNG cuadrado funciona mejor."
+			"local_artwork_note": "La portada se mantiene en este dispositivo. Un JPEG o PNG cuadrado funciona mejor.",
+			"public_unlisted": "Solo usuarios con el enlace pueden ver esta playlist.",
+			"collaborate": "Colaborar",
+			"collaborate_on": "Usuarios con el enlace de invitación pueden agregar canciones a esta playlist.",
+			"collaborate_off": "Permitir a otros agregar canciones con un enlace de invitación.",
+			"collaborate_private_note": "Otros pueden agregar canciones con un enlace de invitación. Activar esto hace que la playlist cambie a no listada.",
+			"get_invite_link": "Obtener enlace de invitación",
+			"invite_link": "Enlace de invitación"
 		},
 		"share": {
 			"title": "Compartir",
@@ -989,7 +1003,10 @@
 			"dismiss": "Descartar",
 			"alone_hint": "Nadie más aún. Comparte el código de arriba para llenar la sala.",
 			"copy_code": "Copiar código",
-			"copied": "Copiado"
+			"copied": "Copiado",
+			"auto_admit": "Dejar entrar a quien tenga el código",
+			"user_joined": "{user} se unió",
+			"allow_guests": "Dejar que todos controlen la reproducción"
 		},
 		"new_playlist": {
 			"where": "Dónde guardarla",
@@ -999,6 +1016,15 @@
 			"device_desc": "No se necesita cuenta, se mantiene en este equipo",
 			"device_only": "Se guarda en este equipo, no necesitas una cuenta. Inicia sesión si prefieres crear playlists directamente en YouTube Music.",
 			"local_files": "Canciones en tu equipo solo pueden guardase en playlists en este dispositivo."
+		},
+		"collab_invite": {
+			"desc": "Te han invitado a colaborar en esta playlist. Unirte te permite agregar canciones y la guarda en tu biblioteca.",
+			"fallback_title": "Playlist colaborativa",
+			"loading": "Cargando los detalles de la playlist…",
+			"sign_in_required": "Inicia sesión con tu cuenta de YouTube Music para unirte a esta playlist como un colaborador.",
+			"view_only": "Ver",
+			"join": "Unirse y colaborar",
+			"joining": "Uniéndose…"
 		}
 	},
 	"integrations": {
@@ -1060,7 +1086,8 @@
 		"show_video": "Mostrar video",
 		"zoom": "Escala de la interfaz",
 		"close_comments": "Cerrar comentarios",
-		"share_start_time": "Tiempo de inicio"
+		"share_start_time": "Tiempo de inicio",
+		"collaborate_playlist": "Colaborar en la playlist"
 	},
 	"lyrics": {
 		"title": "Letra",
@@ -1103,7 +1130,6 @@
 		"translation": "Traducción",
 		"translation_hint": "Muestra la traducción que algunas fuentes agregan bajo cada línea",
 		"about": {
-			"boidu": "La base de datos Better Lyrics. Palabra por palabra, para canciones buscadas anteriormente.",
 			"lyricsplus": "Letras de Apple Music. Palabra por palabra, con la romanización oficial de Apple.",
 			"lrclib": "Biblioteca abierta de letras sincronizadas. La cobertura mas amplia.",
 			"youtube": "Letras oficiales de YouTube Music, cuando estén licenciadas.",
@@ -1143,7 +1169,11 @@
 		"feedback_rate_limited": "Esto es mucho a la vez. Intenta otra vez después.",
 		"feedback_banned": "Esta cuenta no puede votar o reportar.",
 		"feedback_failed": "No se pudo conectar con Vibratunes Lyrics, entonces no se guardó.",
-		"via": "via {source}"
+		"via": "via {source}",
+		"save_lrc": "Guardar como un archivo LRC",
+		"save_lrc_hint": "Guarda tus letras como un archivo LRC, palabra por palabra, para otros reproductores y editores",
+		"save_lrc_done": "Letras guardadas",
+		"save_lrc_failed": "No se pudo guardar este archivo."
 	},
 	"queue": {
 		"title": "Cola"
@@ -1235,7 +1265,13 @@
 		"comment_posted": "Publicado. Se mostrará la siguiente vez que los comentarios carguen.",
 		"comment_delete_failed": "No se pudo eliminar. Revisa tu conexión e intenta otra vez.",
 		"comment_gone": "Ese comentario ya no existe.",
-		"playlist_not_editable": "Solo el dueño de {playlist} puede agregar canciones."
+		"playlist_not_editable": "Solo el dueño de {playlist} puede agregar canciones.",
+		"collab_disabled": "Colaboración desactivada",
+		"collab_refused": "YouTube Music no dio un enlace de invitación para esta playlist.",
+		"collab_left_unlisted": "La colaboración no se activó, y la playlist ahora está oculta en lugar de privada.",
+		"collab_joined": "Te uniste a una playlist colaborativa",
+		"collab_already_joined": "Ya eres colaborador en esta playlist.",
+		"collab_invite_invalid": "Este enlace de invitación ya no funciona. Es posible que el propietario haya desactivado la colaboración."
 	},
 	"history": {
 		"title": "Historial",
@@ -1400,7 +1436,7 @@
 		},
 		"paste_link_hint": "¿Solo en YouTube como un video? Pega su link.",
 		"keep_updated": "Mantente al día con Spotify",
-		"keep_updated_desc": "Limusic revisa la playlist de Spotify cuando inicia y cada pocas horas, y agrega, quita y reordena las canciones para que coincidan.",
+		"keep_updated_desc": "Vibratunes revisa la playlist de Spotify cuando inicia y cada pocas horas, y agrega, quita y reordena las canciones para que coincidan.",
 		"auto_update_done": "{name} actualizados desde Spotify: {added} agregados, {removed} eliminados"
 	},
 	"comments": {
@@ -1809,7 +1845,32 @@
 		"rejected_title": "Un moderador rechazo tu ultima version",
 		"rejected_reason": "Su razón: \"{reason}\". Puedes arreglar y enviarla otra vez.",
 		"rejected_no_reason": "No dieron una razón. Puedes arreglarla y enviarla otra vez.",
-		"rejected_open": "Abrir mi versión"
+		"rejected_open": "Abrir mi versión",
+		"singer_names": "Nombres",
+		"singer_name_of": "Nombre para {singer}",
+		"singer_names_hint": "Mostrado encima de la parte de cada cantante en la letra.",
+		"start_mark": "Esta canción no tiene letra",
+		"start_mark_hint": "Marcala como instrumental y el reproductor mostrara eso en lugar la letra de otra canción. No se gana puntos.",
+		"start_mark_go": "Marcar como instrumental",
+		"send_mark_title": "¿Marcar como instrumental?",
+		"send_mark_lyrics": "Letra",
+		"send_mark_lyrics_value": "Ninguna. El reproductor muestra instrumental.",
+		"send_mark_then_review": "Un moderador la revisa antes de mostrarla.",
+		"send_mark_then_live": "Se muestra de inmediato.",
+		"sent_published_mark_title": "Marcada como instrumental",
+		"sent_published_mark": "Ahora todos los que la reproduzcan verán Instrumental en lugar de una letra. Gracias.",
+		"sent_pending_mark": "Aparecerá como instrumental una vez que un moderador lo apruebe. Gracias.",
+		"err_signed_out_mark": "Intenta marcarla sin un nombre, o vincula tu cuenta en Configuración primero.",
+		"err_banned_mark": "La canción permanece como está.",
+		"err_invalid_mark_title": "El servicio rechazo la marca",
+		"err_invalid_mark": "La canción permanece como está.",
+		"err_invalid_detail_mark": "{detail}.",
+		"err_stale_mark_title": "La letra de esta canción acaba de cambiar",
+		"err_stale_mark": "La letra de alguien más se publico hace un momento. Marca como instrumental de todas maneras o cierra esto y revisala primero.",
+		"stale_keep_mark": "Marcar de todas maneras",
+		"err_unchanged_mark": "Esta canción ya esta marcada como instrumental.",
+		"err_rate_limited_mark": "Intenta otra vez después.",
+		"err_unavailable_mark": "Intenta otra vez en un momento."
 	},
 	"limusic": {
 		"none_title": "No requiere cuenta",
@@ -1947,7 +2008,10 @@
 		"note_preset_timing": "Desfase ajustado",
 		"note_preset_bg": "Voces de fondo marcadas",
 		"note_preset_spelling": "La ortografía coincide con la letra oficial",
-		"note_preset_split": "Lineas largas divididas"
+		"note_preset_split": "Lineas largas divididas",
+		"sum_renamed": "nombres de cantante cambiados",
+		"change_renamed": "renombrado",
+		"instrumental": "Esta contribución marca la canción como instrumental. Aprobarla reemplaza cualquier letra con instrumental."
 	},
 	"team": {
 		"title": "Equipo de letras",
@@ -1996,5 +2060,116 @@
 		"stat_overturned_hint": "Aprobadas que fueron retiradas después",
 		"stat_last": "Ultima revisión",
 		"stat_never": "Nunca"
+	},
+	"recovery": {
+		"crashed": "La ventana de Vibratunes dejó de responder y se volvió a cargar. Tu música siguió reproduciéndose.",
+		"unresponsive": "La ventana de Vibratunes dejó de responder y se volvió a cargar. Tu música siguió reproduciéndose."
+	},
+	"recap": {
+		"banner_title": "Tu Recap {year} esta aquí",
+		"banner_body": "Las canciones, artistas y horas que hicieron tu año en Vibratunes.",
+		"open": "Abrir Recap",
+		"title": "Recap {year}",
+		"close": "Cerrar Recap",
+		"previous": "Anterior",
+		"next": "Siguiente",
+		"go_to": "Diapositiva {n}",
+		"sound_on": "Reproduce el soundtrack",
+		"sound_off": "Silencia el soundtrack",
+		"volume": "Volumen del soundtrack",
+		"intro_kicker": "Vibratunes Recap",
+		"intro_title": "Tu año, reproducido.",
+		"intro_partial": "Contado desde tu primer reproducción en Vibratunes, el {date}.",
+		"intro_sticker": "{count} canciones",
+		"start": "Vamos",
+		"first_kicker": "Día uno",
+		"first_lead": "Todo empezó con",
+		"time_lead": "Este año le diste play por",
+		"time_repeat": "Lo suficiente para reproducir \"{song}\" {count} veces seguidas.",
+		"time_hours": "Esas son {hours} de música.",
+		"active_days": "Días con música",
+		"active_days_of": "de {count}",
+		"every_day": "Cada día.",
+		"longest_streak": "Racha más larga",
+		"biggest_day": "Día más largo",
+		"biggest_day_hint": "¿Que ocurrió ese día?",
+		"guess_kicker": "Pregunta rápida",
+		"guess_title": "¿Cuál fue tu canción del año?",
+		"guess_right": "¡Le atinaste! Te conoces muy bien.",
+		"guess_wrong": "¡Casi! Esta sí lo fue.",
+		"guess_reveal": "Verla",
+		"song_kicker": "Canción del año",
+		"song_lead": "Esta no la pudiste parar de reproducir",
+		"song_fact": "{plays}, {time} con esta sola canción.",
+		"song_grid": "Día por día",
+		"song_days": "Reproducida en {days}",
+		"song_streak": "{days} consecutivos en su punto máximo",
+		"runners_up": "También en bucle",
+		"artist_kicker": "Artista número uno",
+		"artist_lead": "No te pudiste cansar de",
+		"artist_fact": "{time} juntos, {percent} de todo lo que reprodujiste.",
+		"album_kicker": "En rotación pesada",
+		"album_lead": "Tu álbum del año",
+		"share_line": {
+			"morning": "El {percent} de lo que escuchaste ocurrió en la mañana.",
+			"afternoon": "El {percent} de lo que escuchaste ocurrió en la tarde.",
+			"evening": "El {percent} de lo que escuchaste ocurrió en la tarde-noche.",
+			"night": "El {percent} de lo que escuchaste ocurrió en la noche."
+		},
+		"weekday_line": "Tu día más ocupado de la semana: {day}.",
+		"peak_hour": "Tu hora pico",
+		"part_songs": {
+			"morning": "Tu soundtrack de la mañana",
+			"afternoon": "Tu soundtrack de la tarde",
+			"evening": "Tu soundtrack de la tarde-noche",
+			"night": "Tu soundtrack de la noche"
+		},
+		"persona_line": {
+			"morning": "Café en una mano, música en la otra.",
+			"afternoon": "Tu soundtrack alcanza su pico después de comer.",
+			"evening": "Hora dorada, playlist dorada.",
+			"night": "El mundo se apaga. Tú le das play."
+		},
+		"type_kicker": "Tu perfil de oyente",
+		"types": {
+			"loyalist": {
+				"name": "El leal",
+				"line": "Una vez encuentras a tu artista, te quedas. {artist} tuvo {percent} de tu año.",
+				"meaning": "Los leales encuentran a sus artistas y se quedan. Un artista tomó al menos un cuarto de tu tiempo de reproducción."
+			},
+			"replayer": {
+				"name": "El repetidor",
+				"line": "¿Por qué buscar nuevos favoritos si los viejos siguen pegando? \"{song}\": {plays}.",
+				"meaning": "Los repetidores saben lo que aman y lo reproducen otra vez. Unas pocas canciones siguen volviendo todo el año."
+			},
+			"explorer": {
+				"name": "El explorador",
+				"line": "{songs} canciones diferentes. Nunca paraste de excavar.",
+				"meaning": "Los exploradores siempre buscan esa siguiente canción. La mayoría de lo que reprodujiste, lo hiciste una o dos veces."
+			},
+			"curator": {
+				"name": "El curador",
+				"line": "{artists} artistas y {songs} canciones, perfectamente balanceado.",
+				"meaning": "Los curadores mantienen el balance. Ninguna canción o artista se adueñaron de tu año."
+			}
+		},
+		"type_means": "Lo que significa",
+		"type_all": "Los cuatro perfiles",
+		"outro_kicker": "Eso fue todo en {year}",
+		"outro_title": "Llévatelo contigo",
+		"outro_body": "Comparte esta tarjeta, o conserva tus canciones favoritas como una playlist.",
+		"save_image": "Guardar imagen",
+		"copy_image": "Copiar imagen",
+		"saved": "Imagen del Recap guardada",
+		"copied": "Imagen del Recap copiada",
+		"save_playlist": "Guardar canciones favoritas como una playlist",
+		"play_top": "Reproduce tus canciones favoritas",
+		"playlist_name": "Mis canciones favoritas de {year}",
+		"again": "Ver otra vez",
+		"card_alt": "Tu tarjeta Recap",
+		"card_song": "Canción del año",
+		"card_minutes": "Minutos eschuchados",
+		"empty_title": "Todavía no hay nada que recordar",
+		"empty": "Reproduce algunas canciones en Vibratunes y tu Recap {year} se llenará aquí."
 	}
 }

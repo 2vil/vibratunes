@@ -947,7 +947,6 @@
 		"translation": "Übersetzung",
 		"translation_hint": "Zeigt Übersetzungen an, die von manchen Quellen unter jeder Zeile bereitgestellt werden",
 		"about": {
-			"boidu": "Die Better Lyrics-Datenbank: Wort für Wort synchronisiert für zuvor nachgeschlagene Titel.",
 			"lyricsplus": "Apple Music-Songtexte: Wort für Wort synchronisiert mit offizieller Romanisierung.",
 			"lrclib": "Offene Datenbank für synchronisierte Songtexte mit der größten Gesamtabdeckung.",
 			"youtube": "Offizielle Songtexte von YouTube Music, sofern lizenziert.",
@@ -1306,7 +1305,7 @@
 			"runtime_linux": "ONNX Runtime (aus dem offiziellen GitHub-Release) und die ONNX Runtime WebGPU-Erweiterung (aus files.pythonhosted.org) werden auch heruntergeladen.",
 			"credit": "UVR-MDX-NET-Inst_HQ_3, UVR-MDX-NET-Inst_Main und UVR_MDXNET_3_9662, aus Ultimate Vocal Remover von Anjok07 und aufr33, MIT License.",
 			"credit_link": "Ultimate Vocal Remover",
-			"redownload": "Um ein Lied vorzubereiten wird Limusic die Audio noch einmal herunterladen.",
+			"redownload": "Um ein Lied vorzubereiten wird Vibratunes die Audio noch einmal herunterladen.",
 			"directml": "Auf einer Grafikkarte läuft Karaoke über Microsoft DirectMl, welches Nutzungsdaten an Microsoft senden könnte."
 		},
 		"experimental_tooltip": "Noch nicht perfektioniert. Bei \"Leicht\" kann ein bisschen Gesang bleiben, und ohne Grafikkarte läuft \"Best\" sehr langsam. Wenn ein Lied danach falsch klingt, bitte melde es.",

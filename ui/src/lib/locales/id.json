@@ -90,7 +90,7 @@
 		"saved_accounts_hint": "Pilih akun tersimpan untuk beralih ke akun tersebut.",
 		"no_channels": "YouTube tidak mengembalikan saluran yang dapat dipilih.",
 		"stats": "Statistik",
-		"discord": "Ikuti Limusic di Discord"
+		"discord": "Ikuti Vibratunes di Discord"
 	},
 	"player": {
 		"play": "Putar",
@@ -173,7 +173,11 @@
 		"devices_this_computer_hint": "Diputar di sini",
 		"devices_playing_here": "Diputar di sini",
 		"devices_paused": "Dijeda",
-		"karaoke": "Karaoke: hilangkan vokal"
+		"karaoke": "Karaoke: hilangkan vokal",
+		"dynamic_shuffle": "Pengacakan dinamis",
+		"dynamic_shuffle_hint": "Dicampur dengan lagu yang mungkin kamu sukai",
+		"suggested": "Disarankan melalui pengacakan dinamis",
+		"shuffle_hint": "Lagu-lagu ini diputar secara acak"
 	},
 	"home": {
 		"good_morning": "Selamat pagi",
@@ -563,7 +567,7 @@
 			"web": "Gambar dan cache web",
 			"web_hint": "Artwork dan file lain yang dimuat jendela aplikasi, disimpan oleh mesin web sistem Anda.",
 			"other": "Lainnya",
-			"other_hint": "Log, artwork dari file-file lokal Anda, dan file-file kecil yang Limusic butuhkan untuk memainkan lagu."
+			"other_hint": "Log, artwork dari file-file lokal Anda, dan file-file kecil yang Vibratunes butuhkan untuk memainkan lagu."
 		},
 		"about": {
 			"description": "Pemutar musik desktop yang indah, cepat, dan ringan yang ditenagai oleh Tauri dan Svelte.",
@@ -1096,7 +1100,6 @@
 		"translation": "Terjemahan",
 		"translation_hint": "Tampilkan terjemahan yang disediakan beberapa sumber di bawah setiap baris",
 		"about": {
-			"boidu": "Basis data Better Lyrics. Kata demi kata, untuk lagu yang pernah dicari seseorang sebelumnya.",
 			"lyricsplus": "Lirik Apple Music, kata demi kata, dengan romanisasi resmi Apple.",
 			"lrclib": "Pustaka terbuka untuk lirik tersinkronisasi. Cakupan lagu terluas.",
 			"youtube": "Lirik resmi YouTube Music jika memiliki lisensi.",

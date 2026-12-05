@@ -9,9 +9,9 @@ export type LyricsKind = 'words' | 'synced' | 'plain' | 'instrumental';
 export const SOURCE_KIND: Record<string, LyricsKind> = {
 	limusic: 'words',
 	downloaded: 'synced',
-	boidu: 'words',
 	unison: 'words',
 	lyricsplus: 'words',
+	lrcred: 'words',
 	lrclib: 'synced',
 	youtube: 'synced',
 	netease: 'synced',

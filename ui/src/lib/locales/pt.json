@@ -7,7 +7,7 @@
 			"runtime_linux": "O ONNX Runtime (a partir da versão oficial no GitHub) e o plugin WebGPU do ONNX Runtime (a partir de files.pythonhosted.org) também são descarregados.",
 			"credit": "UVR-MDX-NET-Inst_HQ_3, UVR-MDX-NET-Inst_Main e UVR_MDXNET_3_9662, do Ultimate Vocal Remover, da autoria de Anjok07 e aufr33, sob Licença MIT.",
 			"credit_link": "Ultimate Vocal Remover",
-			"redownload": "Para preparar uma música, o Limusic descarrega o ficheiro de áudio mais uma vez.",
+			"redownload": "Para preparar uma música, o Vibratunes descarrega o ficheiro de áudio mais uma vez.",
 			"directml": "Numa placa gráfica, o karaoke funciona através do Microsoft DirectML, que pode enviar dados de utilização à Microsoft."
 		},
 		"experimental_tooltip": "Ainda está a ser ajustado. O Leve pode deixar passar um pouco das vozes e o Melhor fica lento sem uma placa gráfica. Se uma música não sair bem, comunica o problema.",
@@ -40,7 +40,7 @@
 		},
 		"setup": {
 			"title": "Configurar o karaoke",
-			"desc": "O Limusic remove as vozes das músicas diretamente neste computador. Escolhe uma qualidade para descarregar uma vez; podes alterá-la mais tarde.",
+			"desc": "O Vibratunes remove as vozes das músicas diretamente neste computador. Escolhe uma qualidade para descarregar uma vez; podes alterá-la mais tarde.",
 			"local": "As músicas são preparadas neste computador e nada é enviado.",
 			"cache": "As músicas preparadas ficam guardadas no disco, pelo que são reproduzidas imediatamente na próxima vez.",
 			"download": "Descarregar {size}",
@@ -49,12 +49,12 @@
 			"progress": "{done} de {total} MB"
 		},
 		"unavailable": {
-			"not_installed": "O karaoke não está incluído nesta versão do Limusic.",
-			"corrupt": "Os ficheiros do karaoke estão danificados. Tenta ativar o karaoke novamente; se isso não resolver o problema, reinstala o Limusic.",
+			"not_installed": "O karaoke não está incluído nesta versão do Vibratunes.",
+			"corrupt": "Os ficheiros do karaoke estão danificados. Tenta ativar o karaoke novamente; se isso não resolver o problema, reinstala o Vibratunes.",
 			"vc_runtime": "O karaoke precisa de uma versão mais recente do Microsoft Visual C++ Redistributable (14.44 ou mais recente).",
 			"load_failed": "Não foi possível iniciar o karaoke neste computador.",
 			"proxy": "O karaoke não está disponível enquanto estiver configurado um proxy.",
-			"stopped": "O karaoke parou inesperadamente. Reinicia o Limusic para o poderes utilizar novamente."
+			"stopped": "O karaoke parou inesperadamente. Reinicia o Vibratunes para o poderes utilizar novamente."
 		},
 		"error": {
 			"incomplete_download": "O áudio da música não terminou de ser descarregado. A tentar novamente daqui a pouco.",
@@ -228,7 +228,7 @@
 	"errors": {
 		"unreachable": "Não é possível contactar o YouTube Music. Verifica a tua ligação.",
 		"offline_title": "Sem ligação",
-		"offline_body": "O Limusic não consegue contactar o YouTube Music. Verifica a tua ligação à Internet e tenta novamente.",
+		"offline_body": "O Vibratunes não consegue contactar o YouTube Music. Verifica a tua ligação à Internet e tenta novamente.",
 		"generic_title": "Ocorreu um erro"
 	},
 	"nav": {
@@ -248,13 +248,13 @@
 		"sign_in_hint": "Inicia sessão com a tua conta Google para aceder à tua biblioteca e listas de reprodução do YouTube Music.",
 		"add_account": "Adicionar conta",
 		"remove_account": "Remover conta",
-		"remove_account_title": "Remover do Limusic?",
+		"remove_account_title": "Remover do Vibratunes?",
 		"remove_account_desc": "{name} é apenas removida desta lista. A conta Google em si não é afetada e podes voltar a iniciar sessão com ela quando quiseres.",
 		"saved_accounts_hint": "Escolhe uma conta guardada para mudar para ela.",
 		"history": "Histórico",
 		"stats": "Estatísticas",
 		"no_channels": "O YouTube não devolveu nenhum canal selecionável.",
-		"discord": "Entrar no Discord do Limusic"
+		"discord": "Entrar no Discord do Vibratunes"
 	},
 	"player": {
 		"link_playing_on": "A reproduzir em {name}",
@@ -337,7 +337,11 @@
 		"add_to_playlist": "Adicionar à lista de reprodução",
 		"pin_to_top": "Fixar no topo",
 		"unpin": "Desafixar",
-		"scroll_to_end": "Deslocar para o fundo"
+		"scroll_to_end": "Deslocar para o fundo",
+		"shuffle_hint": "Estas músicas por ordem aleatória",
+		"dynamic_shuffle": "Aleatório dinâmico",
+		"dynamic_shuffle_hint": "Misturado com músicas de que podes gostar",
+		"suggested": "Sugerida pelo aleatório dinâmico"
 	},
 	"home": {
 		"good_morning": "Bom dia",
@@ -454,7 +458,7 @@
 		"nothing_in_range": "Não foi reproduzido nada neste período.",
 		"empty_title": "As tuas estatísticas começam aqui",
 		"empty": "Reproduz algumas músicas e esta página enche-se com o que ouves, quando e durante quanto tempo.",
-		"on_device": "Contabilizado neste dispositivo a partir do que reproduzes no Limusic. Nada é enviado para lado nenhum.",
+		"on_device": "Contabilizado neste dispositivo a partir do que reproduzes no Vibratunes. Nada é enviado para lado nenhum.",
 		"clear": "Limpar histórico de audição",
 		"clear_title": "Limpar o histórico de audição?",
 		"clear_desc": "Isto esquece todas as reproduções contabilizadas neste dispositivo, por isso as estatísticas recomeçam e o «Em repetição» fica vazio. O teu histórico do YouTube Music não é afetado.",
@@ -561,13 +565,13 @@
 			"scrobbling": "Scrobbling",
 			"scrobbling_hint": "O que o scrobbling envia e quando uma reprodução conta.",
 			"devices": "Dispositivos",
-			"devices_hint": "Controla este computador a partir do Limusic no teu telemóvel.",
+			"devices_hint": "Controla este computador a partir do Vibratunes no teu telemóvel.",
 			"themes": "Aspeto",
 			"themes_hint": "Cores, tipos de letra e vista do leitor.",
 			"playback": "Reprodução",
 			"playback_hint": "Qualidade, comportamento da fila e letras.",
 			"contributing": "Contribuir",
-			"contributing_hint": "A tua conta Limusic Lyrics e como adicionar letras.",
+			"contributing_hint": "A tua conta Vibratunes Lyrics e como adicionar letras.",
 			"hotkeys": "Atalhos globais",
 			"hotkeys_hint": "Atalhos de todo o sistema para controlar a reprodução.",
 			"data": "Dados e armazenamento",
@@ -578,10 +582,10 @@
 		"devices": {
 			"title": "Reproduzir em qualquer lado",
 			"subtitle": "Os teus dispositivos controlam-se uns aos outros e a música passa entre eles.",
-			"intro": "Liga o Limusic no teu telemóvel: cada um mostra e controla o que o outro reproduz, e a música passa para o que escolheres.",
+			"intro": "Liga o Vibratunes no teu telemóvel: cada um mostra e controla o que o outro reproduz, e a música passa para o que escolheres.",
 			"link_phone": "Ligar um telemóvel",
 			"link_another": "Ligar outro telemóvel",
-			"step_open": "No teu telemóvel, abre o Limusic: Definições › Dispositivos",
+			"step_open": "No teu telemóvel, abre o Vibratunes: Definições › Dispositivos",
 			"step_type": "Escreve este código",
 			"custom_server": "Neste servidor, escreve {invite}",
 			"expires_in": "Expira em {time}",
@@ -636,26 +640,26 @@
 			"language": "Idioma da interface",
 			"language_hint": "Seleciona o idioma de apresentação da interface.",
 			"language_search": "Pesquisar idiomas",
-			"language_contribute": "Ajuda a traduzir o Limusic",
+			"language_contribute": "Ajuda a traduzir o Vibratunes",
 			"shortcuts_hint": "Abre os atalhos de teclado com {key}",
 			"play_on_start": "Retomar a reprodução ao abrir",
-			"play_on_start_hint": "Começa a reproduzir a tua última fila quando o Limusic abre.",
+			"play_on_start_hint": "Começa a reproduzir a tua última fila quando o Vibratunes abre.",
 			"autostart": "Iniciar com o sistema",
-			"autostart_hint": "Inicia automaticamente o Limusic quando o sistema arranca.",
+			"autostart_hint": "Inicia automaticamente o Vibratunes quando o sistema arranca.",
 			"close_to_tray": "Fechar para a área de notificação",
-			"close_to_tray_hint": "Mantém o Limusic a funcionar em segundo plano quando fechas a janela.",
+			"close_to_tray_hint": "Mantém o Vibratunes a funcionar em segundo plano quando fechas a janela.",
 			"track_notifications": "Notificações de música",
-			"track_notifications_hint": "Mostra uma notificação quando começa uma nova música enquanto o Limusic está em segundo plano.",
-			"track_notifications_focused": "Também enquanto usas o Limusic",
-			"track_notifications_focused_hint": "Mostra também uma notificação quando a música seguinte começa sozinha enquanto o Limusic é a janela ativa. As músicas que escolhes tu nunca mostram notificação.",
+			"track_notifications_hint": "Mostra uma notificação quando começa uma nova música enquanto o Vibratunes está em segundo plano.",
+			"track_notifications_focused": "Também enquanto usas o Vibratunes",
+			"track_notifications_focused_hint": "Mostra também uma notificação quando a música seguinte começa sozinha enquanto o Vibratunes é a janela ativa. As músicas que escolhes tu nunca mostram notificação.",
 			"start_minimized": "Iniciar na área de notificação",
-			"start_minimized_hint": "Quando o Limusic arranca com o sistema, fica na área de notificação até o abrires. Se o abrires tu, a janela aparece sempre.",
+			"start_minimized_hint": "Quando o Vibratunes arranca com o sistema, fica na área de notificação até o abrires. Se o abrires tu, a janela aparece sempre.",
 			"system_titlebar": "Usar a barra de título do sistema",
-			"system_titlebar_hint": "Deixa o teu ambiente de trabalho desenhar a moldura da janela e os respetivos botões. O Limusic mantém a sua própria barra de ferramentas por baixo.",
+			"system_titlebar_hint": "Deixa o teu ambiente de trabalho desenhar a moldura da janela e os respetivos botões. O Vibratunes mantém a sua própria barra de ferramentas por baixo.",
 			"discord_rpc": "Discord Rich Presence",
 			"discord_rpc_hint": "Mostra a música que estás a reproduzir no teu perfil do Discord.",
 			"update_banner": "Notificações de atualizações",
-			"update_banner_hint": "Mostra uma faixa quando está disponível uma nova versão do Limusic.",
+			"update_banner_hint": "Mostra uma faixa quando está disponível uma nova versão do Vibratunes.",
 			"proxy": "Proxy HTTP/HTTPS",
 			"proxy_hint": "Encaminha todos os pedidos de rede através de um servidor proxy personalizado.",
 			"proxy_placeholder": "http://host:port (vazio = nenhum)",
@@ -730,7 +734,7 @@
 			"artwork_accent": "Adaptar as cores à capa",
 			"artwork_accent_hint": "Recolore a aplicação a partir da capa da faixa em reprodução: cor de destaque, superfícies e contornos, com transição entre faixas. Desativado, mantém as cores do tema selecionado.",
 			"matugen": "Paleta do papel de parede",
-			"matugen_hint": "Retira todas as cores, incluindo a de destaque, da paleta que o Matugen, o wallust ou o pywal criam a partir do teu papel de parede. Configura primeiro o modelo do Limusic nessa ferramenta.",
+			"matugen_hint": "Retira todas as cores, incluindo a de destaque, da paleta que o Matugen, o wallust ou o pywal criam a partir do teu papel de parede. Configura primeiro o modelo do Vibratunes nessa ferramenta.",
 			"reset_theme_hint": "Descarta as substituições de cor, arredondamento e tipo de letra. Mantém a predefinição.",
 			"interface_font_label": "Tipo de letra da interface",
 			"interface_font_short_hint": "Tudo exceto os títulos.",
@@ -755,7 +759,9 @@
 			"preview": "Pré-visualização",
 			"preview_hint": "Os controlos deslizantes e o seletor de cor aparecem aqui enquanto arrastas, e a aplicação acompanha quando largas.",
 			"cover_lyric": "Linha da letra por baixo da capa",
-			"cover_lyric_hint": "Mostra a linha que está a ser cantada entre a capa e o título da música, nas músicas com letra sincronizada. Clicar nela abre a letra. Apenas na nova disposição."
+			"cover_lyric_hint": "Mostra a linha que está a ser cantada entre a capa e o título da música, nas músicas com letra sincronizada. Clicar nela abre a letra. Apenas na nova disposição.",
+			"player_album": "Álbum e ano por baixo do título",
+			"player_album_hint": "Mostra o álbum e o ano de lançamento da música depois dos artistas. Clicar no álbum abre-o. Apenas na nova disposição."
 		},
 		"playback": {
 			"audio_quality": "Qualidade do áudio",
@@ -812,11 +818,12 @@
 			"lyrics_prefer_words": "Preferir letras palavra a palavra",
 			"lyrics_prefer_words_hint": "As letras palavra a palavra de qualquer fonte prevalecem sobre as letras linha a linha de uma fonte acima. Da primeira vez que uma música é reproduzida, a letra pode demorar mais alguns segundos a aparecer.",
 			"auto_pause_other_audio": "Pausar quando outras aplicações reproduzem multimédia",
-			"auto_pause_other_audio_hint": "Pausa enquanto outra aplicação, como um separador do navegador ou um leitor de vídeo, reproduz multimédia, e retoma quando para. Sons de notificação e jogos não contam."
+			"auto_pause_other_audio_hint": "Pausa enquanto outra aplicação, como um separador do navegador ou um leitor de vídeo, reproduz multimédia, e retoma quando para. Sons de notificação e jogos não contam.",
+			"crossfade_lyrics_paused": "Fica em pausa enquanto editas ou revês letras, para que o fim de uma música não seja cortado."
 		},
 		"hotkeys": {
 			"title": "Atalhos globais",
-			"description": "Controla a reprodução com atalhos de teclado personalizáveis, mesmo quando o Limusic está minimizado ou a funcionar em segundo plano.",
+			"description": "Controla a reprodução com atalhos de teclado personalizáveis, mesmo quando o Vibratunes está minimizado ou a funcionar em segundo plano.",
 			"enable": "Ativar atalhos globais",
 			"enable_hint": "Os atalhos globais estão desativados. Ativa-os para escutar atalhos em todo o sistema.",
 			"off": "Desativados",
@@ -851,12 +858,12 @@
 			"action_toggle_repeat": "Alternar repetição",
 			"action_toggle_repeat_hint": "Percorre os modos de repetição: desligada, tudo, uma.",
 			"action_show_app": "Mostrar aplicação",
-			"action_show_app_hint": "Traz a janela do Limusic para a frente."
+			"action_show_app_hint": "Traz a janela do Vibratunes para a frente."
 		},
 		"data": {
 			"clear_cache_button": "Limpar cache",
 			"used": "Espaço utilizado",
-			"used_hint": "Tudo o que o Limusic guarda neste computador.",
+			"used_hint": "Tudo o que o Vibratunes guarda neste computador.",
 			"library": "Biblioteca e definições",
 			"library_hint": "As tuas definições, o histórico de audição, as letras guardadas e a biblioteca de música local.",
 			"audio": "Cache de áudio",
@@ -868,7 +875,7 @@
 			"web": "Imagens e cache web",
 			"web_hint": "Capas e outros ficheiros que a janela da aplicação carregou, guardados pelo motor web do teu sistema.",
 			"other": "Outros",
-			"other_hint": "Registos, capas dos teus ficheiros locais e pequenos ficheiros de que o Limusic precisa para reproduzir músicas."
+			"other_hint": "Registos, capas dos teus ficheiros locais e pequenos ficheiros de que o Vibratunes precisa para reproduzir músicas."
 		},
 		"about": {
 			"description": "Um leitor de música para computador bonito, rápido e leve, criado com Tauri e Svelte.",
@@ -896,7 +903,7 @@
 			"report_issue_hint": "Abre o GitHub no teu navegador, com a versão e o sistema já preenchidos.",
 			"report_issue_button": "Comunicar",
 			"kofi": "Paga-me um café",
-			"kofi_hint": "O Limusic é gratuito e continua a ser. O Ko-fi está lá para quem quiser contribuir.",
+			"kofi_hint": "O Vibratunes é gratuito e continua a ser. O Ko-fi está lá para quem quiser contribuir.",
 			"kofi_button": "Abrir o Ko-fi",
 			"discord": "Entrar no Discord",
 			"discord_hint": "Obtém ajuda, partilha ideias e fica a saber das novas versões e das betas em primeira mão.",
@@ -916,8 +923,8 @@
 			"status_line1": "Linha 1",
 			"status_line2": "Linha 2",
 			"app_name": "Nome da aplicação",
-			"app_name_hint": "Substitui «Limusic» onde quer que o nome da aplicação apareça. Deixa vazio para o manter.",
-			"app_name_placeholder": "Limusic",
+			"app_name_hint": "Substitui «Vibratunes» onde quer que o nome da aplicação apareça. Deixa vazio para o manter.",
+			"app_name_placeholder": "Vibratunes",
 			"line1": "Linha 1",
 			"line1_hint": "A linha a negrito, logo por baixo do cabeçalho.",
 			"line2": "Linha 2",
@@ -930,7 +937,7 @@
 			"cover": "Capa do álbum",
 			"cover_hint": "Mostra a capa ao lado da faixa.",
 			"badge": "Selo do serviço",
-			"badge_hint": "Marca a capa com um pequeno ícone do Limusic, como fazem os cartões do Spotify e do Apple Music.",
+			"badge_hint": "Marca a capa com um pequeno ícone do Vibratunes, como fazem os cartões do Spotify e do Apple Music.",
 			"line3": "Linha 3",
 			"line3_hint": "A última linha. O Discord também a usa como texto ao passar o rato sobre a capa, por isso é preciso ter a capa ativada.",
 			"timestamps": "Barra de progresso",
@@ -945,7 +952,7 @@
 			"button_listen": "Ouvir no YouTube Music",
 			"button_album": "Ver o álbum",
 			"button_artist": "Ver o artista",
-			"button_app": "Obter o Limusic",
+			"button_app": "Obter o Vibratunes",
 			"button_off": "Nenhum",
 			"preview": "Pré-visualização",
 			"preview_live": "A reproduzir agora",
@@ -958,7 +965,7 @@
 		},
 		"scrobbling": {
 			"account_disconnected": "Liga a tua conta do Last.fm para registares o que reproduzes.",
-			"account_connecting": "À espera de que aproves o Limusic no teu navegador.",
+			"account_connecting": "À espera de que aproves o Vibratunes no teu navegador.",
 			"connect": "Ligar",
 			"open_profile": "Abrir o teu perfil do Last.fm",
 			"since": "A registar desde {date}",
@@ -1065,7 +1072,14 @@
 			"artwork_note": "A capa aplica-se aqui de imediato e é enviada para o YouTube Music em segundo plano. Um JPEG ou PNG quadrado funciona melhor.",
 			"pick_artwork": "Escolher a capa da lista de reprodução",
 			"image_filter": "Imagens",
-			"local_artwork_note": "A capa fica neste computador. Um JPEG ou PNG quadrado funciona melhor."
+			"local_artwork_note": "A capa fica neste computador. Um JPEG ou PNG quadrado funciona melhor.",
+			"public_unlisted": "Só quem tiver a ligação pode ver esta lista de reprodução.",
+			"collaborate": "Colaborar",
+			"collaborate_on": "Quem tiver a ligação de convite pode adicionar músicas a esta lista de reprodução.",
+			"collaborate_off": "Permite que outras pessoas adicionem músicas através de uma ligação de convite.",
+			"collaborate_private_note": "Outras pessoas podem adicionar músicas com uma ligação de convite. Ativar isto torna a lista não listada.",
+			"get_invite_link": "Obter ligação de convite",
+			"invite_link": "Ligação de convite"
 		},
 		"share": {
 			"title": "Partilhar",
@@ -1097,7 +1111,7 @@
 			"zoom_in": "Aumentar o zoom",
 			"zoom_out": "Diminuir o zoom",
 			"reset_zoom": "Repor o zoom",
-			"quit_app": "Sair do Limusic",
+			"quit_app": "Sair do Vibratunes",
 			"show_this_list": "Mostrar esta lista"
 		},
 		"tempo_pitch": {
@@ -1222,7 +1236,10 @@
 			"dismiss": "Dispensar",
 			"alone_hint": "Ainda não está mais ninguém. Partilha o código acima para encher a sala.",
 			"copy_code": "Copiar código",
-			"copied": "Copiado"
+			"copied": "Copiado",
+			"auto_admit": "Deixa entrar quem tiver o código",
+			"user_joined": "{user} entrou",
+			"allow_guests": "Permite que todos controlem a reprodução"
 		},
 		"new_playlist": {
 			"where": "Onde guardar",
@@ -1232,6 +1249,15 @@
 			"device_desc": "Não é precisa uma conta, fica neste computador",
 			"device_only": "Fica neste computador, não é precisa uma conta. Inicia sessão para criares listas de reprodução no YouTube Music.",
 			"local_files": "As músicas do teu computador só podem ir para uma lista de reprodução neste dispositivo."
+		},
+		"collab_invite": {
+			"desc": "Foste convidado a colaborar nesta lista de reprodução. Ao entrares, podes adicionar músicas e a lista fica guardada na tua biblioteca.",
+			"fallback_title": "Lista de reprodução colaborativa",
+			"loading": "A carregar os detalhes da lista de reprodução…",
+			"sign_in_required": "Inicia sessão na tua conta do YouTube Music para entrares nesta lista como colaborador.",
+			"view_only": "Ver",
+			"join": "Entrar e colaborar",
+			"joining": "A entrar…"
 		}
 	},
 	"integrations": {
@@ -1241,7 +1267,7 @@
 		"discord_tooltip_off": "Mostra o que reproduzes no Discord",
 		"lastfm_scrobbling_as": "A registar como {user}",
 		"lastfm_disconnected": "Last.fm desligado",
-		"lastfm_approve_in_browser": "Aprova o Limusic no teu navegador",
+		"lastfm_approve_in_browser": "Aprova o Vibratunes no teu navegador",
 		"lastfm_connecting": "A ligar ao Last.fm - clica para cancelar",
 		"lastfm_scrobble_to": "Registar no Last.fm",
 		"lastfm_settings": "Definições de scrobbling",
@@ -1293,7 +1319,8 @@
 		"expand_sidebar": "Expandir barra lateral",
 		"collapse_sidebar": "Recolher barra lateral",
 		"show_artwork": "Mostrar capa",
-		"show_video": "Mostrar vídeo"
+		"show_video": "Mostrar vídeo",
+		"collaborate_playlist": "Colaborar na lista de reprodução"
 	},
 	"lyrics": {
 		"title": "Letra",
@@ -1345,10 +1372,10 @@
 		"report_send": "Enviar",
 		"reported": "Comunicado. Um revisor vai analisá-lo.",
 		"feedback_own": "Esta letra é tua.",
-		"feedback_gone": "Esta letra já não está no Limusic.",
+		"feedback_gone": "Esta letra já não está no Vibratunes.",
 		"feedback_rate_limited": "Isto é muito de uma vez. Tenta novamente mais tarde.",
 		"feedback_banned": "Esta conta não pode votar nem comunicar problemas.",
-		"feedback_failed": "Não foi possível contactar o Limusic Lyrics, por isso não foi guardado.",
+		"feedback_failed": "Não foi possível contactar o Vibratunes Lyrics, por isso não foi guardado.",
 		"search_title": "Título",
 		"search_artist": "Artista",
 		"search_go": "Pesquisar",
@@ -1367,8 +1394,7 @@
 		"draft": "Continuar o teu rascunho",
 		"draft_hint": "{done} de {total} linhas sincronizadas.",
 		"about": {
-			"limusic": "As letras do próprio Limusic, sempre palavra a palavra e sincronizadas com o vídeo exato.",
-			"boidu": "A base de dados do Better Lyrics. Palavra a palavra, para músicas que alguém já procurou antes.",
+			"limusic": "As letras do próprio Vibratunes, sempre palavra a palavra e sincronizadas com o vídeo exato.",
 			"unison": "As letras da comunidade do Better Lyrics, quase sempre palavra a palavra e sincronizadas com o vídeo exato.",
 			"lyricsplus": "Letras do Apple Music, palavra a palavra, com a romanização do próprio Apple.",
 			"lrclib": "Biblioteca aberta de letras sincronizadas. A maior cobertura.",
@@ -1376,7 +1402,11 @@
 			"netease": "Grande catálogo chinês. Acrescenta traduções em chinês a muitas músicas.",
 			"qq": "Catálogo chinês, forte em mandopop e cantopop.",
 			"kugou": "Catálogo chinês, para as faixas mais raras."
-		}
+		},
+		"save_lrc": "Guardar como ficheiro LRC",
+		"save_lrc_hint": "Guarda a tua letra como ficheiro LRC, palavra a palavra, para outros leitores e editores",
+		"save_lrc_done": "Letra guardada",
+		"save_lrc_failed": "Não foi possível guardar o ficheiro."
 	},
 	"lyrics_editor": {
 		"step_text": "Texto",
@@ -1528,9 +1558,9 @@
 		"sending": "A enviar",
 		"done": "Concluído",
 		"sent_published_title": "A tua letra está publicada",
-		"sent_published": "Obrigado por contribuíres para o Limusic Lyrics.",
+		"sent_published": "Obrigado por contribuíres para o Vibratunes Lyrics.",
 		"sent_pending_title": "Enviada",
-		"sent_pending": "A tua letra é publicada assim que um revisor a aprovar. Obrigado por contribuíres para o Limusic Lyrics.",
+		"sent_pending": "A tua letra é publicada assim que um revisor a aprovar. Obrigado por contribuíres para o Vibratunes Lyrics.",
 		"err_signed_out_title": "A tua sessão foi terminada",
 		"err_signed_out": "O teu rascunho está guardado. Envia novamente para o submeteres sem nome ou liga primeiro a tua conta nas Definições.",
 		"err_banned_title": "Esta conta não pode enviar letras",
@@ -1547,12 +1577,37 @@
 		"err_copied": "{source} já tem esta letra palavra a palavra, por isso não há nada de novo para enviar.",
 		"err_rate_limited_title": "Isto é muito para uma hora",
 		"err_rate_limited": "Tenta novamente mais tarde. O teu rascunho está guardado.",
-		"err_unavailable_title": "Não foi possível contactar o Limusic Lyrics",
+		"err_unavailable_title": "Não foi possível contactar o Vibratunes Lyrics",
 		"err_unavailable": "O teu rascunho está guardado. Tenta novamente dentro de momentos.",
 		"rejected_title": "Um revisor recusou a tua última versão",
 		"rejected_reason": "O motivo indicado: «{reason}». Podes corrigi-la e enviá-la novamente.",
 		"rejected_no_reason": "Não indicaram um motivo. Podes corrigi-la e enviá-la novamente.",
-		"rejected_open": "Abrir a minha versão"
+		"rejected_open": "Abrir a minha versão",
+		"start_mark": "A música não tem letra",
+		"start_mark_hint": "Marca-a como instrumental e o leitor mostra isso em vez da letra de outra música. Não dá pontos.",
+		"start_mark_go": "Marcar como instrumental",
+		"singer_names": "Nomes",
+		"singer_name_of": "Nome para {singer}",
+		"singer_names_hint": "Aparecem acima da parte de cada cantor na letra.",
+		"send_mark_title": "Marcar como instrumental?",
+		"send_mark_lyrics": "Letra",
+		"send_mark_lyrics_value": "Nenhuma. O leitor mostra «Instrumental».",
+		"send_mark_then_review": "Um revisor verifica antes de aparecer.",
+		"send_mark_then_live": "Aparece de imediato.",
+		"sent_published_mark_title": "Marcada como instrumental",
+		"sent_published_mark": "Quem a reproduzir passa a ver «Instrumental» em vez da letra. Obrigado.",
+		"sent_pending_mark": "Aparece como instrumental assim que um revisor aprovar. Obrigado.",
+		"err_signed_out_mark": "Tenta novamente para a marcar sem nome, ou liga primeiro a tua conta nas Definições.",
+		"err_banned_mark": "A música fica como está.",
+		"err_invalid_mark_title": "O serviço recusou a marcação",
+		"err_invalid_mark": "A música fica como está.",
+		"err_invalid_detail_mark": "{detail}.",
+		"err_stale_mark_title": "A letra desta música acabou de mudar",
+		"err_stale_mark": "A letra de outra pessoa foi publicada há instantes. Marca-a como instrumental mesmo assim, ou fecha isto e vê-a primeiro.",
+		"stale_keep_mark": "Marcar mesmo assim",
+		"err_unchanged_mark": "Esta música já está marcada como instrumental.",
+		"err_rate_limited_mark": "Tenta novamente mais tarde.",
+		"err_unavailable_mark": "Tenta novamente dentro de momentos."
 	},
 	"limusic": {
 		"none_title": "Não é precisa uma conta",
@@ -1592,8 +1647,8 @@
 		"signin_banned": "Esta conta não pode iniciar sessão.",
 		"signin_failed": "O início de sessão não funcionou. Começa outra vez.",
 		"signin_rate_limited": "Demasiadas tentativas. Tenta novamente mais tarde.",
-		"session_ended": "A sessão da tua conta Limusic foi terminada. Liga-a novamente para recuperares o teu nome.",
-		"unreachable": "Não foi possível contactar o Limusic Lyrics.",
+		"session_ended": "A sessão da tua conta Vibratunes foi terminada. Liga-a novamente para recuperares o teu nome.",
+		"unreachable": "Não foi possível contactar o Vibratunes Lyrics.",
 		"notes_toast_one": "Um revisor deixou-te uma nota sobre as tuas letras",
 		"notes_toast": "{count} notas novas dos revisores sobre as tuas letras",
 		"notes_view": "Ver",
@@ -1650,12 +1705,12 @@
 		"rejected": "Rejeitada.",
 		"taken_down": "Retirada.",
 		"err_gone": "Outro revisor já decidiu esta. Saiu da tua lista.",
-		"err_signed_out": "A sessão da tua conta Limusic foi terminada. Liga-a novamente para continuares a rever.",
+		"err_signed_out": "A sessão da tua conta Vibratunes foi terminada. Liga-a novamente para continuares a rever.",
 		"err_forbidden": "A tua conta não pode rever letras.",
 		"err_banned": "Esta conta não pode rever letras.",
 		"err_rate_limited": "Demasiados pedidos. Tenta novamente dentro de momentos.",
 		"err_invalid": "O serviço recusou isso.",
-		"err_unavailable": "Não foi possível contactar o Limusic Lyrics.",
+		"err_unavailable": "Não foi possível contactar o Vibratunes Lyrics.",
 		"settings_waiting": "{count} à espera de revisão",
 		"settings_none": "Não há nada à espera de revisão",
 		"settings_open": "Rever letras",
@@ -1690,7 +1745,10 @@
 		"note_preset_timing": "Sincronização ajustada",
 		"note_preset_bg": "Vozes de fundo assinaladas",
 		"note_preset_spelling": "Ortografia conforme a letra oficial",
-		"note_preset_split": "Linhas longas divididas"
+		"note_preset_split": "Linhas longas divididas",
+		"instrumental": "Esta submissão marca a música como instrumental. Aprovar substitui quaisquer letras por «Instrumental».",
+		"sum_renamed": "nomes de cantores alterados",
+		"change_renamed": "nome alterado"
 	},
 	"queue": {
 		"title": "Fila"
@@ -1840,7 +1898,13 @@
 		"subscribed": "Subscreveste {name}",
 		"unsubscribed": "Subscrição cancelada",
 		"signed_in_as": "Sessão iniciada como {name}",
-		"switched_to": "Mudaste para {name}"
+		"switched_to": "Mudaste para {name}",
+		"collab_disabled": "Colaboração desativada",
+		"collab_refused": "O YouTube Music não forneceu uma ligação de convite para esta lista de reprodução.",
+		"collab_left_unlisted": "A colaboração não foi ativada e a lista deixou de ser privada para ficar não listada.",
+		"collab_joined": "Entraste na lista colaborativa",
+		"collab_already_joined": "Já és colaborador desta lista de reprodução.",
+		"collab_invite_invalid": "Esta ligação de convite já não funciona. O proprietário pode ter desativado a colaboração."
 	},
 	"import": {
 		"button": "Importar",
@@ -1875,7 +1939,7 @@
 		"to_check": "{count} por verificar",
 		"not_found": "{count} não encontradas",
 		"keep_browsing_hint": "Podes fechar isto, continua. A barra lateral mostra o progresso.",
-		"pace_hint": "O Limusic avança devagar de propósito, cerca de uma música a cada dois segundos, para que o YouTube Music veja um uso normal.",
+		"pace_hint": "O Vibratunes avança devagar de propósito, cerca de uma música a cada dois segundos, para que o YouTube Music veja um uso normal.",
 		"waiting": "A fazer uma pausa para ficar bem dentro dos limites do YouTube Music. Continua às {time}.",
 		"keep_browsing": "Continuar a navegar",
 		"stop": "Parar",
@@ -1938,20 +2002,20 @@
 			"empty": "Não há músicas nisso.",
 			"unreadable": "Não foi possível ler esse ficheiro. Utiliza o zip que o Spotify te enviou, um dos ficheiros JSON que tem dentro ou um CSV.",
 			"csv_columns": "Esse CSV não tem nenhuma coluna com títulos de músicas.",
-			"spotify_changed": "O Spotify alterou a forma como partilha listas de reprodução. Uma atualização do Limusic resolverá isto.",
+			"spotify_changed": "O Spotify alterou a forma como partilha listas de reprodução. Uma atualização do Vibratunes resolverá isto.",
 			"busy": "Já está uma importação em curso.",
 			"nothing_read": "Escolhe primeiro uma lista de reprodução.",
 			"gone": "Essa importação já não está aberta.",
 			"not_found": "Não foi possível encontrar isso no YouTube Music.",
-			"cooldown": "O YouTube Music pediu ao Limusic para abrandar, por isso as importações estão em pausa até às {time}. Tudo o que foi encontrado até agora está guardado."
+			"cooldown": "O YouTube Music pediu ao Vibratunes para abrandar, por isso as importações estão em pausa até às {time}. Tudo o que foi encontrado até agora está guardado."
 		},
 		"keep_updated": "Manter atualizada com o Spotify",
-		"keep_updated_desc": "O Limusic verifica a lista de reprodução do Spotify ao arrancar e a cada poucas horas, e adiciona, remove e reordena as músicas para corresponder.",
+		"keep_updated_desc": "O Vibratunes verifica a lista de reprodução do Spotify ao arrancar e a cada poucas horas, e adiciona, remove e reordena as músicas para corresponder.",
 		"auto_update_done": "{name} atualizada a partir do Spotify: {added} adicionadas, {removed} removidas"
 	},
 	"team": {
 		"title": "Equipa de letras",
-		"subtitle": "Quem revê o Limusic Lyrics",
+		"subtitle": "Quem revê o Vibratunes Lyrics",
 		"search": "Encontrar um contribuidor pelo nome",
 		"staff": "Equipa",
 		"top": "Principais contribuidores",
@@ -1996,5 +2060,9 @@
 		"stat_overturned_hint": "Aprovações que foram retiradas mais tarde",
 		"stat_last": "Última revisão",
 		"stat_never": "Nunca"
+	},
+	"recovery": {
+		"crashed": "A janela do Vibratunes deixou de responder e foi recarregada. A tua música continuou a tocar.",
+		"unresponsive": "A janela do Vibratunes deixou de responder e foi recarregada. A tua música continuou a tocar."
 	}
 }

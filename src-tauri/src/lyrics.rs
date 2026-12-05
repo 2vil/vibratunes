@@ -4,13 +4,14 @@
 //! read by `provider_order`). A fresh install asks them in `PROVIDERS` order:
 //!
 //! 0. **Vibratunes** (`lyrics.limusic.app`, our own): word-timed lyrics filed by video id. It fills
-//!    itself from Boidu, Unison and LyricsPlus (`send_hint`), so it answers for those songs first.
-//! 1. **Boidu** (`lyrics-api.boidu.dev`, the Better Lyrics API): Apple's TTML with word timings,
-//!    only for songs its cache already holds.
-//! 2. **Unison** (Better Lyrics' crowdsourced database, #342): community syncs, mostly word-timed
+//!    itself from Unison and LyricsPlus (`send_hint`), so it answers for those songs first.
+//! 1. **Unison** (Better Lyrics' crowdsourced database, #342): community syncs, mostly word-timed
 //!    TTML, filed by video id, so timed to the exact upload playing.
-//! 3. **LyricsPlus** (YouLyPlus' backend): Apple Music lyrics as KPOE JSON, word-timed, with
+//! 2. **LyricsPlus** (YouLyPlus' backend): Apple Music lyrics as KPOE JSON, word-timed, with
 //!    Apple's own romanization. Checked against our length, since its search strays.
+//! 3. **Lrc.Red**: Apple's catalogue keyed by ISRC, word-timed for most popular songs, some of
+//!    them by a model rather than by Apple. It took Boidu's place (#814): Boidu only answered from
+//!    a cache, and refused 7 of 16 less-known songs, 5 of which Lrc.Red has word-timed.
 //! 4. **LRCLIB**: `/api/get` (exact), then `/api/search` (fuzzy, ±5s). Free, no key, best coverage.
 //! 5. **YouTube Music**: `next(videoId)` → lyrics browseId → mobile-client browse
 //!    (`timedLyricsData`), else the plain text with YouTube's attribution.
@@ -33,6 +34,7 @@
 //! (#722).
 //! Everything is best-effort: a lyrics failure is never a user error.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -68,15 +70,17 @@ const LRCLIB_ROOT: &str = "https://lrclib.net/api";
 /// Every provider, in the order a fresh install asks them. The user's order lives in the
 /// `lyrics_providers` setting; this is the default and the list of what exists.
 pub const PROVIDERS: [&str; 9] =
-    ["limusic", "boidu", "unison", "lyricsplus", "lrclib", "youtube", "netease", "qq", "kugou"];
+    ["limusic", "unison", "lyricsplus", "lrcred", "lrclib", "youtube", "netease", "qq", "kugou"];
 
 /// The attribution a provider's lyrics carry (`Lyrics::source`), also its name in Settings.
 pub fn provider_name(id: &str) -> &'static str {
     match id {
         "limusic" => "Vibratunes",
+        // No longer asked, but lyrics Vibratunes mirrored from it still name it.
         "boidu" => "Boidu",
         "unison" => "Unison",
         "lyricsplus" => "LyricsPlus",
+        "lrcred" => "Lrc.Red",
         "lrclib" => "LRCLIB",
         "youtube" => "YouTube Music",
         "netease" => "Netease Cloud Music",
@@ -159,7 +163,8 @@ pub struct LyricLine {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub romanized_words: Option<Vec<LyricWord>>,
     /// Which singer the line belongs to: `v1`, `v2`, ... and `v1000` for everyone together. Only
-    /// Vibratunes Lyrics sends it; the lyrics view puts a second singer on the opposite side.
+    /// Vibratunes Lyrics sends it; the lyrics view puts a second singer on the opposite side, and
+    /// names them from `Lyrics::singers`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
 }
@@ -205,6 +210,10 @@ pub struct Lyrics {
     /// there (`filed_id`). `None` from every other source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limusic_id: Option<String>,
+    /// Singers' names by the `agent` their lines carry (`{"v1": "Lady Gaga"}`), from Limusic only
+    /// (#768). The lyrics view puts a name above the first line of each of that singer's turns.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub singers: BTreeMap<String, String>,
 }
 
 pub struct LyricsRequest {
@@ -307,6 +316,105 @@ pub async fn editor_source(
 
 /// The most text `parse_file` reads. A long song word by word as TTML is about 100 KB.
 const FILE_MAX_BYTES: usize = 1024 * 1024;
+
+fn lrc_time(ms: u64) -> String {
+    let cs = ms / 10 + u64::from(ms % 10 >= 5);
+    format!("{:02}:{:02}.{:02}", cs / 6000, cs / 100 % 60, cs % 100)
+}
+
+/// The words' text with the spaces put back where the line's own text has them between a word and
+/// the next one found in it. Some sources send bare words ("Hello", "world"), and a lyric improved
+/// from one keeps them in the lines nobody touched, which would read as one run-together word.
+/// Text the words don't have (a comma) has no timing and stays out, as in the editor's `wordsOf`.
+fn spaced_words(line: &LyricLine, words: &[LyricWord]) -> Vec<String> {
+    let collapse = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let joined: String = words.iter().map(|w| w.text.as_str()).collect();
+    if collapse(&joined) == collapse(&line.text) {
+        return words.iter().map(|w| w.text.clone()).collect();
+    }
+    // Where each word is in the line, in order: a start and an end, `None` when it isn't there.
+    let mut at = 0;
+    let found: Vec<Option<(usize, usize)>> = words
+        .iter()
+        .map(|w| {
+            let bare = w.text.trim();
+            let start = at + line.text[at..].find(bare).filter(|_| !bare.is_empty())?;
+            at = start + bare.len();
+            Some((start, at))
+        })
+        .collect();
+    words
+        .iter()
+        .enumerate()
+        .map(|(i, w)| {
+            let Some((_, end)) = found[i] else { return w.text.clone() };
+            let next = found[i + 1..].iter().flatten().next().map_or(line.text.len(), |f| f.0);
+            let bare = w.text.trim();
+            if i + 1 < words.len() && line.text[end..next].contains(char::is_whitespace) {
+                format!("{bare} ")
+            } else {
+                bare.to_owned()
+            }
+        })
+        .collect()
+}
+
+/// Word-synced lines as Enhanced LRC: a `[mm:ss.cc]` row per line and a `<mm:ss.cc>` tag at each
+/// word, with a closing tag where a pause follows. Untimed lines are left out.
+pub fn to_elrc(lines: &[LyricLine]) -> String {
+    let mut rows = Vec::new();
+    for line in lines {
+        let Some(start) = line.time_ms else { continue };
+        let words = line.words.as_deref().unwrap_or_default();
+        if words.is_empty() {
+            rows.push((start, line.text.replace(['\r', '\n'], " ")));
+            continue;
+        }
+        let texts = spaced_words(line, words);
+        // LRC has one timing stream per row. Put overlapping backing vocals on their own row.
+        for bg in [false, true] {
+            let mut voice = words.iter().zip(&texts).filter(|(w, _)| w.bg == bg).peekable();
+            let Some((first, _)) = voice.peek() else { continue };
+            let cue = if bg { first.start_ms } else { start };
+            let mut body = String::new();
+            while let Some((word, text)) = voice.next() {
+                body.push_str(&format!("<{}>", lrc_time(word.start_ms)));
+                body.push_str(&text.replace(['\r', '\n'], " "));
+                // Without a closing tag a reader holds the word until the next word starts.
+                if voice.peek().map(|(w, _)| w.start_ms) != Some(word.end_ms) {
+                    body.push_str(&format!("<{}>", lrc_time(word.end_ms)));
+                }
+            }
+            rows.push((cue, body));
+        }
+    }
+    rows.sort_by_key(|(cue, _)| *cue);
+    rows.into_iter().map(|(cue, text)| format!("[{}]{}\n", lrc_time(cue), text)).collect()
+}
+
+/// "Artist - Title.lrc", the name players look for beside the audio file. Only what a file name
+/// can't hold is taken out (`<>:"/\|?*` and control characters), and it stays well under the 255
+/// bytes Linux allows, cut at a whole character.
+pub fn lrc_file_name(title: &str, artists: &str) -> String {
+    let clean = |s: &str| {
+        let s: String = s
+            .chars()
+            .map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { ' ' } else { c })
+            .collect();
+        s.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    let name =
+        [clean(artists), clean(title)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>();
+    let mut out = String::new();
+    for c in name.join(" - ").chars() {
+        if out.len() + c.len_utf8() > 200 {
+            break;
+        }
+        out.push(c);
+    }
+    let out = out.trim_end();
+    format!("{}.lrc", if out.is_empty() { "lyrics" } else { out })
+}
 
 /// A lyric file's lines for the editor, by the same parsers the providers go through. Empty for
 /// plain text, which has nothing to parse: the editor takes it line by line as it is.
@@ -534,8 +642,7 @@ async fn preview_as(
 /// via its seed item, the exact length of the cut this videoId plays. The queue item often has no
 /// duration (card plays; stream-cache replays skip /player entirely), and duration is what keeps
 /// the fuzzy providers from matching a differently-timed cut, so resolve it here where it's always
-/// available. Same for the album: a play from search has none, and Boidu's cache and LRCLIB's exact
-/// match both key on it.
+/// available. Same for the album: a play from search has none, and LRCLIB's exact match keys on it.
 ///
 /// `Ok(None)` for a local file: its duration came off the file itself, and YouTube has nothing for
 /// it. `Err` when `next()` failed, which is not the same as YouTube having no lyrics.
@@ -566,9 +673,9 @@ async fn ask(
     let e = |e: reqwest::Error| e.to_string();
     let hit = match id {
         "limusic" => limusic_get(req).await.map_err(e),
-        "boidu" => boidu_get(req).await.map_err(e),
         "unison" => unison_get(req).await.map_err(e),
         "lyricsplus" => lyricsplus_get(req).await.map_err(e),
+        "lrcred" => lrcred_get(req).await.map_err(e),
         "lrclib" => lrclib(req).await.map_err(e),
         "youtube" => youtube_get(state, next).await,
         "netease" => netease_get(req).await.map_err(e),
@@ -1011,6 +1118,69 @@ fn lrclib_to_lyrics(t: &LrclibTrack) -> Option<Lyrics> {
     plain_from_text(t.plain_lyrics.as_deref(), "LRCLIB")
 }
 
+/// Lrc.Red, keyed by ISRC: `/search.json` matches on names and carries every hit's length, then
+/// `/s/<isrc>.lrc` is the lyric itself, word-timed with `<mm:ss.cc>` tags where its timing is word
+/// by word, one cue per line where it is not. A track it holds no lyric for 404s that file.
+///
+/// Its 30M tracks are filed by release, so the closest length is what tells the cut apart, and a
+/// YouTube upload's title carries words of its own ("... | Lyrics/Lyric Video"): when the first
+/// query lands nothing of our length, the cleaned title is asked again on its own.
+const LRCRED_ROOT: &str = "https://lrc.red";
+
+/// Lrc.Red's terms want a User-Agent naming the app with a link and a contact email, and a link
+/// back wherever its lyrics show (the source picker's row).
+const LRCRED_UA: &str = concat!(
+    "Limusic v",
+    env!("CARGO_PKG_VERSION"),
+    " (https://github.com/SimoHypers/limusic; contact@limusic.app)"
+);
+
+fn lrcred(url: String) -> reqwest::RequestBuilder {
+    crate::http::client().get(url).header("User-Agent", LRCRED_UA)
+}
+
+#[derive(Deserialize)]
+struct LrcRedHit {
+    isrc: String,
+    /// Track length in seconds.
+    #[serde(default)]
+    duration: Option<f64>,
+}
+
+async fn lrcred_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Error> {
+    let mut hits = lrcred_search(&format!("{} {}", req.title, req.artists)).await?;
+    let mut hit = best_by_duration(req.duration, &hits, |h| h.duration).map(|h| h.isrc.clone());
+    // Only with a known length: the title alone finds other artists' songs, and the ±5s window is
+    // what keeps it on ours (`lrclib_search` holds back for the same reason).
+    if hit.is_none() && req.duration.is_some_and(|d| d > 0.0) {
+        let title = search_title(&req.title);
+        if !title.is_empty() && title != req.title {
+            hits = lrcred_search(&title).await?;
+            hit = best_by_duration(req.duration, &hits, |h| h.duration).map(|h| h.isrc.clone());
+        }
+    }
+    let Some(isrc) = hit else {
+        return Ok(None);
+    };
+
+    let resp = lrcred(format!("{LRCRED_ROOT}/s/{isrc}.lrc"))
+        .timeout(Duration::from_secs(8))
+        .send()
+        .await?;
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let lrc = resp.error_for_status()?.text().await?;
+    Ok(from_parsed("Lrc.Red", parse_lrc_or_ttml(&lrc)))
+}
+
+/// The catalogue's name search: an empty list for a query it knows nothing about.
+async fn lrcred_search(q: &str) -> Result<Vec<LrcRedHit>, reqwest::Error> {
+    let answer =
+        get_json(lrcred(format!("{LRCRED_ROOT}/search.json?q={}", urlencoding::encode(q)))).await?;
+    Ok(answer.get("hits").and_then(|h| serde_json::from_value(h.clone()).ok()).unwrap_or_default())
+}
+
 /// Plain text → un-timed lines (blank lines kept as stanza breaks).
 fn plain_from_text(text: Option<&str>, source: &str) -> Option<Lyrics> {
     let text = text?.trim();
@@ -1142,70 +1312,6 @@ async fn get_json(rb: reqwest::RequestBuilder) -> Result<serde_json::Value, reqw
     rb.timeout(Duration::from_secs(8)).send().await?.error_for_status()?.json().await
 }
 
-/// Boidu provider (boidu.dev / Better Lyrics API)
-///
-/// Without an API key (none are being issued) Boidu answers only from its cache and 401s a miss.
-/// The cache key is title, artist, album and duration: with no duration it never hits, and a track
-/// may be cached with its album or without one ("Spring Day" only with, NewJeans' "Ditto" only
-/// without). So the album form first, then the bare one, the second only after a 401.
-async fn boidu_get(req: &LyricsRequest) -> Result<Option<Lyrics>, reqwest::Error> {
-    let Some(d) = req.duration.filter(|d| *d > 0.0) else {
-        return Ok(None);
-    };
-    let base: Vec<(&str, String)> = vec![
-        ("s", req.title.clone()),
-        ("a", req.artists.clone()),
-        ("d", format!("{}", d.round() as i64)),
-    ];
-    let forms = if req.album.is_some() { 2 } else { 1 };
-
-    let url = "https://lyrics-api.boidu.dev/getLyrics";
-    tracing::debug!(title = %req.title, artist = %req.artists, "lyrics: querying Boidu provider");
-    let mut resp = serde_json::Value::Null;
-    for album in [req.album.as_ref(), None].into_iter().take(forms) {
-        let mut q = base.clone();
-        if let Some(al) = album {
-            q.push(("al", al.clone()));
-        }
-        let r = crate::http::client()
-            .get(url)
-            .query(&q)
-            .header("User-Agent", LRCLIB_UA)
-            .timeout(Duration::from_secs(8))
-            .send()
-            .await?;
-        if r.status() == reqwest::StatusCode::UNAUTHORIZED {
-            continue; // not cached under this key
-        }
-        resp = r.error_for_status()?.json().await?;
-        break;
-    }
-
-    let lrc_str = resp
-        .get("ttml")
-        .or_else(|| resp.get("syncedLyrics"))
-        .or_else(|| resp.get("lyrics"))
-        .or_else(|| resp.get("lrc"))
-        .and_then(|v| {
-            if let Some(s) = v.as_str() {
-                if !s.trim().is_empty() {
-                    return Some(s.to_string());
-                }
-            }
-            if v.is_array() {
-                return serde_json::to_string(v).ok();
-            }
-            None
-        });
-
-    let hit = lrc_str.and_then(|lrc| from_parsed("Boidu", parse_lrc_or_ttml(&lrc)));
-    match &hit {
-        Some(l) => tracing::debug!(count = l.lines.len(), synced = l.synced, "lyrics: Boidu hit"),
-        None => tracing::debug!("lyrics: Boidu returned no lines"),
-    }
-    Ok(hit)
-}
-
 /// Vibratunes Lyrics (`lyrics.limusic.app`): our own word-timed lyrics, filed by video id. `origin`
 /// says where a lyric came from; the ones mirrored from another provider keep its name in `via`,
 /// shown in the source picker, since Unison's licence (ODbL) asks for attribution. Its lines carry
@@ -1236,6 +1342,12 @@ pub(crate) struct VibratunesAnswer {
     /// The id the lyric is filed under, which is another upload's when the song's own had none.
     #[serde(default)]
     pub video_id: String,
+    /// Absent from a lyric that names no singer, and from a server from before names.
+    #[serde(default)]
+    pub singers: BTreeMap<String, String>,
+    /// A contributor marked the song as having no lyrics; `lines` is empty then.
+    #[serde(default)]
+    pub instrumental: bool,
 }
 
 /// What Vibratunes says about a song.
@@ -1330,7 +1442,13 @@ pub(crate) fn limusic_to_lyrics(a: VibratunesAnswer) -> Option<Lyrics> {
         .then(|| provider_name(&a.origin).to_string());
     // The service sends five at most; no more than that is ever kept or shown.
     let authors = a.authors.into_iter().filter(|h| !h.trim().is_empty()).take(5).collect();
-    Some(Lyrics { revision: a.revision, authors, via, ..from_parsed("Vibratunes", a.lines)? })
+    let singers = a.singers;
+    // Instrumental settles the walk, so the providers below never put another song's words on it.
+    let parsed = match a.instrumental {
+        true => Lyrics { source: "Vibratunes".into(), instrumental: true, ..Default::default() },
+        false => from_parsed("Vibratunes", a.lines)?,
+    };
+    Some(Lyrics { revision: a.revision, authors, via, singers, ..parsed })
 }
 
 /// The Vibratunes source is switched on in Settings.
@@ -1343,7 +1461,7 @@ fn limusic_on(state: &AppState) -> bool {
 /// which is all it stores; never for a search (not the video's own lyrics) or a local file; and
 /// not when the user has switched the Vibratunes source off, which is the off switch.
 fn hint_due(l: &Lyrics, limusic_on: bool, req: &LyricsRequest) -> bool {
-    matches!(l.provider.as_str(), "boidu" | "unison" | "lyricsplus")
+    matches!(l.provider.as_str(), "unison" | "lyricsplus")
         && word_timed(l)
         && limusic_on
         && !req.searched
@@ -2235,6 +2353,31 @@ mod tests {
         assert_eq!(lines[0].words.as_ref().unwrap()[0].text, "I'm ");
     }
 
+    /// The file `lrc.red/s/<isrc>.lrc` answers with: metadata tags, a cue per line, and a
+    /// `<mm:ss.cc>` tag at every word of a word-timed one, closing the last word as well.
+    #[test]
+    fn lrcred_reads_its_enhanced_lrc() {
+        let lrc = concat!(
+            "[ti:Never Gonna Give You Up]\n[ar:Rick Astley]\n[length:03:34]\n\n",
+            "[00:18.83]<00:18.83>We're <00:19.09>no <00:19.34>strangers <00:19.87>to ",
+            "<00:20.12>love <00:22.09>\n",
+            "[00:22.83]<00:22.83>You <00:23.06>know <00:23.57>the\n",
+        );
+        let l = from_parsed("Lrc.Red", parse_lrc_or_ttml(lrc)).expect("lines");
+        assert_eq!(l.source, "Lrc.Red");
+        assert!(l.synced);
+        assert_eq!(l.lines.len(), 2, "the tags and the [length:] are not lines");
+        assert_eq!(l.lines[0].text, "We're no strangers to love");
+        let words = l.lines[0].words.as_ref().expect("word timing");
+        assert_eq!(words.len(), 5, "the closing tag is no word of its own");
+        assert_eq!(words[0].text, "We're ");
+        assert_eq!((words[0].start_ms, words[0].end_ms), (18830, 19090));
+        assert_eq!(words[4].text, "love ");
+        assert_eq!(words[4].end_ms, 22090, "the closing tag ends the last word");
+        assert_eq!(l.lines[1].text, "You know the");
+        assert!(l.lines[1].words.is_some(), "a line without a closing tag still sweeps");
+    }
+
     #[test]
     fn parses_basic_lrc() {
         let lrc = "[ar:Fleetwood Mac]\n[00:27.93] Listen to the wind blow\n[00:31.16] Watch the sun rise\n";
@@ -2488,22 +2631,22 @@ mod tests {
         assert_eq!(ids(provider_order(None)), PROVIDERS.join(","));
         // Unknown and repeated ids are dropped; the ones it doesn't name follow, switched on.
         assert_eq!(
-            ids(provider_order(Some("lrclib, -boidu,gone,lrclib"))),
-            "limusic,lrclib,-boidu,unison,lyricsplus,youtube,netease,qq,kugou"
+            ids(provider_order(Some("lrclib, -unison,boidu,gone,lrclib"))),
+            "limusic,lrclib,-unison,lyricsplus,lrcred,youtube,netease,qq,kugou"
         );
         // Named, Vibratunes stays where the user put it, on or off.
         assert_eq!(
-            ids(provider_order(Some("lrclib,limusic,boidu"))),
-            "lrclib,limusic,boidu,unison,lyricsplus,youtube,netease,qq,kugou"
+            ids(provider_order(Some("lrclib,limusic,unison"))),
+            "lrclib,limusic,unison,lyricsplus,lrcred,youtube,netease,qq,kugou"
         );
         assert_eq!(
-            ids(provider_order(Some("boidu,-limusic"))),
-            "boidu,-limusic,unison,lyricsplus,lrclib,youtube,netease,qq,kugou"
+            ids(provider_order(Some("unison,-limusic"))),
+            "unison,-limusic,lyricsplus,lrcred,lrclib,youtube,netease,qq,kugou"
         );
         // Every source off stays every source off when a release adds one, Vibratunes included.
         assert_eq!(
-            ids(provider_order(Some("-boidu,-lyricsplus,-lrclib,-youtube,-netease,-qq,-kugou"))),
-            "-limusic,-boidu,-lyricsplus,-lrclib,-youtube,-netease,-qq,-kugou,-unison"
+            ids(provider_order(Some("-unison,-lyricsplus,-lrclib,-youtube,-netease,-qq,-kugou"))),
+            "-limusic,-unison,-lyricsplus,-lrclib,-youtube,-netease,-qq,-kugou,-lrcred"
         );
     }
 
@@ -2517,7 +2660,8 @@ mod tests {
                 {{"time_ms":1000,"end_time_ms":2500,"text":"Baby love","agent":"v1","words":[
                   {{"text":"Baby ","start_ms":1000,"end_ms":1500,"bg":false}},
                   {{"text":"love","start_ms":1500,"end_ms":2500,"bg":true}}]}},
-                {{"time_ms":3000,"text":"(oh)","agent":"v2","romanized":"oh"}}]}}"#
+                {{"time_ms":3000,"text":"(oh)","agent":"v2","romanized":"oh"}}],
+                "singers":{{"v1":"Lady Gaga"}}}}"#
             )
         };
         let read = |origin: &str| {
@@ -2534,6 +2678,12 @@ mod tests {
         let words = l.lines[0].words.as_ref().unwrap();
         assert!(!words[0].bg && words[1].bg);
         assert_eq!(l.via, None);
+        // The names come through, and go into the cache with the lyric.
+        assert_eq!(l.singers.get("v1").map(String::as_str), Some("Lady Gaga"));
+        let cached = serde_json::to_value(&l).unwrap();
+        assert_eq!(cached["singers"]["v1"], "Lady Gaga");
+        let back: Lyrics = serde_json::from_value(cached).unwrap();
+        assert_eq!(back.singers, l.singers);
         let boidu = read("boidu");
         assert_eq!((boidu.source.as_str(), boidu.via.as_deref()), ("Vibratunes", Some("Boidu")));
         assert_eq!(read("unison").via.as_deref(), Some("Unison"));
@@ -2548,10 +2698,19 @@ mod tests {
         .unwrap();
         let l = limusic_to_lyrics(credited).unwrap();
         assert_eq!(l.authors, ["carla", "moss_fern", "a", "b", "c"], "five at most, no blanks");
+        assert!(l.singers.is_empty(), "no names in the answer, none kept");
+        assert!(serde_json::to_value(&l).unwrap().get("singers").is_none(), "nor cached");
         let json = serde_json::to_string(&l).unwrap();
         assert_eq!(serde_json::from_str::<Lyrics>(&json).unwrap().authors, l.authors, "cached");
         let empty = VibratunesAnswer { origin: "community".into(), ..Default::default() };
         assert!(limusic_to_lyrics(empty).is_none());
+        let marked: VibratunesAnswer = serde_json::from_str(
+            r#"{"origin":"community","revision":5,"authors":["carla"],"lines":[],"instrumental":true}"#,
+        )
+        .unwrap();
+        let l = limusic_to_lyrics(marked).unwrap();
+        assert!(l.instrumental && l.lines.is_empty() && settles(&l, true));
+        assert_eq!((l.source.as_str(), l.revision, l.authors.len()), ("Vibratunes", Some(5), 1));
     }
 
     /// `agent` and `bg` came later than the lyrics cache: what is stored without them still reads,
@@ -2569,6 +2728,57 @@ mod tests {
         assert_eq!(line.agent.as_deref(), Some("v2"));
         assert!(line.words.as_ref().unwrap()[0].bg);
         assert_eq!(serde_json::to_string(&line).unwrap(), new);
+    }
+
+    #[test]
+    fn to_elrc_round_trip() {
+        let mut line = LyricLine::simple(Some(59996), "Écho again".into());
+        let word = |text: &str, start_ms, end_ms, bg| LyricWord {
+            text: text.into(),
+            start_ms,
+            end_ms,
+            bg,
+        };
+        line.words = Some(vec![
+            word("Écho ", 60000, 60400, false),
+            word("again", 60800, 61100, false),
+            word("oh", 60100, 60600, true),
+        ]);
+        let lrc = to_elrc(&[line, LyricLine::simple(Some(63000), String::new())]);
+        assert_eq!(lrc, "[01:00.00]<01:00.00>Écho <01:00.40><01:00.80>again<01:01.10>\n[01:00.10]<01:00.10>oh<01:00.60>\n[01:03.00]\n");
+        let parsed = parse_elrc(&lrc);
+        let words = parsed[0].words.as_ref().unwrap();
+        assert_eq!((words[0].end_ms, words[1].start_ms, words[1].end_ms), (60400, 60800, 61100));
+        assert_eq!(parsed[0].text, "Écho again");
+        assert_eq!(parsed[1].text, "oh");
+        assert!(parsed[2].text.is_empty());
+    }
+
+    #[test]
+    fn to_elrc_puts_back_the_spaces_a_source_left_out() {
+        let w = |t: &str, a, b| LyricWord { text: t.into(), start_ms: a, end_ms: b, bg: false };
+        let mut bare = LyricLine::simple(Some(0), "Hello big world".into());
+        bare.words = Some(vec![w("Hello", 0, 500), w("big", 500, 900), w("world", 900, 1400)]);
+        let mut parts = LyricLine::simple(Some(2000), "dancing in".into());
+        parts.words = Some(vec![w("danc", 2000, 2200), w("ing ", 2200, 2500), w("in", 2500, 2800)]);
+        let mut comma = LyricLine::simple(Some(3000), "Hello, world!".into());
+        comma.words = Some(vec![w("Hello", 3000, 3400), w("world", 3400, 3900)]);
+        let lrc = to_elrc(&[bare, parts, comma]);
+        let parsed = parse_elrc(&lrc);
+        assert_eq!(parsed[0].text, "Hello big world", "{lrc}");
+        assert_eq!(parsed[1].text, "dancing in", "the parts of a word stay together: {lrc}");
+        assert_eq!(parsed[2].text, "Hello world", "a comma between them is still a break: {lrc}");
+    }
+
+    #[test]
+    fn lrc_file_name_keeps_what_a_file_system_takes() {
+        assert_eq!(lrc_file_name("Don't Stop Me Now", "Queen"), "Queen - Don't Stop Me Now.lrc");
+        assert_eq!(lrc_file_name("नमस्ते दुनिया", "स्वर"), "स्वर - नमस्ते दुनिया.lrc");
+        assert_eq!(lrc_file_name("T.N.T.", "AC/DC"), "AC DC - T.N.T..lrc");
+        assert_eq!(lrc_file_name("a\nb?", ""), "a b.lrc");
+        assert_eq!(lrc_file_name(" ", ""), "lyrics.lrc");
+        let long = lrc_file_name(&"😀".repeat(100), "");
+        assert!(long.len() <= 255 && long.trim_end_matches(".lrc").chars().all(|c| c == '😀'));
     }
 
     #[test]
@@ -2801,13 +3011,16 @@ mod tests {
     #[test]
     fn limusic_holds_no_source_back() {
         let slots = |s| start_slots(provider_order(s));
-        assert_eq!(slots(None)[..3], [("limusic", 0), ("boidu", 0), ("unison", 1)]);
+        assert_eq!(slots(None)[..3], [("limusic", 0), ("unison", 0), ("lyricsplus", 1)]);
         // Lower down it shares the slot of the source after it; switched off it isn't asked.
         assert_eq!(
-            slots(Some("boidu,limusic,unison"))[..3],
-            [("boidu", 0), ("limusic", 1), ("unison", 1)]
+            slots(Some("unison,limusic,lyricsplus"))[..3],
+            [("unison", 0), ("limusic", 1), ("lyricsplus", 1)]
         );
-        assert_eq!(slots(Some("-limusic,boidu,unison"))[..2], [("boidu", 0), ("unison", 1)]);
+        assert_eq!(
+            slots(Some("-limusic,unison,lyricsplus"))[..2],
+            [("unison", 0), ("lyricsplus", 1)]
+        );
     }
 
     #[test]
@@ -2832,9 +3045,10 @@ mod tests {
             searched,
         };
         let plain = req("FkxEE7wZ83c", false);
-        for p in ["boidu", "unison", "lyricsplus"] {
+        for p in ["unison", "lyricsplus"] {
             assert!(hint_due(&lyrics(p, true), true, &plain), "{p}");
         }
+        assert!(!hint_due(&lyrics("lrcred", true), true, &plain), "its terms want a link back");
         assert!(!hint_due(&lyrics("lrclib", true), true, &plain));
         assert!(!hint_due(&lyrics("limusic", true), true, &plain), "its own answer");
         assert!(!hint_due(&lyrics("unison", false), true, &plain), "no words");
@@ -3013,8 +3227,8 @@ mod tests {
         };
         let mut alive = 0;
         for (name, hit) in [
-            ("Boidu", boidu_get(&req).await),
             ("LyricsPlus", lyricsplus_get(&req).await),
+            ("Lrc.Red", lrcred_get(&req).await),
             ("Netease Cloud Music", netease_get(&req).await),
             ("QQ Music", qqmusic_get(&req).await),
             ("Kugou", kugou_get(&req).await),
@@ -3033,12 +3247,12 @@ mod tests {
         }
         assert!(alive > 0, "no lyrics from any provider (offline?)");
 
-        // Boidu is the only provider carrying per-word timings, and the karaoke sweep renders
+        // Lrc.Red's word timings come in its own LRC dialect, and the karaoke sweep renders
         // nothing without them. Checked here rather than in its own test: a second live test runs
         // concurrently with this one, and the added latency alone was enough to trip another
         // provider's 8s timeout and fail the run.
-        let boidu = boidu_get(&req).await.unwrap().expect("Boidu hit");
-        assert!(boidu.lines.iter().any(|l| l.words.is_some()));
+        let lrcred = lrcred_get(&req).await.unwrap().expect("Lrc.Red hit");
+        assert!(lrcred.lines.iter().any(|l| l.words.is_some()));
 
         // #329: neither title matches an LRCLIB track name, so only the free-text retries find
         // them. The second is what YouTube Music actually sends for a fan lyric video.

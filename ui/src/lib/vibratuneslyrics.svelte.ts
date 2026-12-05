@@ -26,11 +26,29 @@ export const limusic = $state({
 	launching: false,
 	/** Handed from the review page to the lyric editor: the submission a reviewer is fixing before
 	 *  approving it. The editor clears it when it is left. */
-	fixing: null as { revision: number; videoId: string; author: string | null; lines: api.LyricLine[] } | null,
+	fixing: null as {
+		revision: number;
+		videoId: string;
+		author: string | null;
+		lines: api.LyricLine[];
+		singers: api.Singers;
+	} | null,
 	/** Where the review page was in its queue when it opened the editor: it opens that row again. */
 	reviewAt: null as number | null,
 	/** Reviewers' notes on my lyrics not read yet: a dot on the Contributing tab. */
-	unreadNotes: 0
+	unreadNotes: 0,
+	/** Handed from Settings (Contributing -> Lyric drafts) to the lyric editor so opening a
+	 *  draft works immediately before playback finishes switching tracks. Cleared on editor mount. */
+	openingDraft: null as {
+		videoId: string;
+		title: string;
+		artists: string;
+		thumbnail?: string;
+		duration?: number;
+	} | null,
+	/** Incremented when a stored draft is deleted outside the editor so a mounted editor for that
+	 *  song cancels any pending autosave and does not re-create it on hide/unmount. */
+	deletedDraft: { videoId: '', epoch: 0 }
 });
 
 /** The "a reviewer left you a note" toast, once per start. */
@@ -172,6 +190,10 @@ export interface LyricsSubmission {
 	duration?: number;
 	/** The live revision the draft was started from, `null` when the song had none. */
 	baseRevision: number | null;
+	/** `buildSingers`' output. Absent for a draft from before names: the live lyric's stay. */
+	singers?: api.Singers;
+	/** Marks the song as having no lyrics: no lines, no points. */
+	instrumental?: boolean;
 }
 
 /** THE SUBMIT SEAM. The editor calls this and nothing else to send a lyric. A transport failure
@@ -185,7 +207,9 @@ export async function submitLyrics(s: LyricsSubmission): Promise<api.VibratunesS
 			artist: s.artist,
 			album: s.album,
 			duration: s.duration,
-			base_revision: s.baseRevision
+			base_revision: s.baseRevision,
+			singers: s.singers,
+			instrumental: s.instrumental
 		});
 	} catch {
 		return { kind: 'failed', code: 'unavailable', detail: null };

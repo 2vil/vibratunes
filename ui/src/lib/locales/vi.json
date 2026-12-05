@@ -140,7 +140,7 @@
 		"history": "Lịch sử",
 		"no_channels": "YouTube không trả về kênh nào có thể chọn.",
 		"stats": "Thống kê",
-		"discord": "Tham gia Discord của Limusic"
+		"discord": "Tham gia Discord của Vibratunes"
 	},
 	"player": {
 		"play": "Phát",
@@ -397,9 +397,9 @@
 			"about": "Giới thiệu",
 			"about_hint": "Phiên bản, cập nhật và nhật ký thay đổi.",
 			"devices": "Các thiết bị",
-			"devices_hint": "Điều khiển máy tính này từ ứng dụng Limusic trên điện thoại.",
+			"devices_hint": "Điều khiển máy tính này từ ứng dụng Vibratunes trên điện thoại.",
 			"contributing": "Đóng góp",
-			"contributing_hint": "Tài khoản Limusic Lyrics của bạn, và cách để thêm lời nhạc."
+			"contributing_hint": "Tài khoản Vibratunes Lyrics của bạn, và cách để thêm lời nhạc."
 		},
 		"sections": {
 			"language": "Ngôn ngữ",
@@ -648,7 +648,7 @@
 		"data": {
 			"clear_cache_button": "Xoá bộ nhớ đệm",
 			"used": "Dung lượng đã sử dụng",
-			"used_hint": "Mọi thứ mà Limusic lưu trữ trên máy này.",
+			"used_hint": "Mọi thứ mà Vibratunes lưu trữ trên máy này.",
 			"audio": "Âm thanh trong bộ nhớ đệm"
 		},
 		"about": {
@@ -829,10 +829,10 @@
 		"devices": {
 			"title": "Phát bài hát ở mọi nơi",
 			"subtitle": "Các thiết bị của bạn điều khiển nhau, và bài hát di chuyển giữa chúng.",
-			"intro": "Liên kết Limusic trên điện thoại của bạn: mỗi thiết bị đều hiển thị và có thể điều khiển nội dung đang phát, và âm nhạc sẽ chuyển sang thiết bị mà bạn chọn.",
+			"intro": "Liên kết Vibratunes trên điện thoại của bạn: mỗi thiết bị đều hiển thị và có thể điều khiển nội dung đang phát, và âm nhạc sẽ chuyển sang thiết bị mà bạn chọn.",
 			"link_phone": "Liên kết điện thoại",
 			"link_another": "Liên kết thêm điện thoại",
-			"step_open": "Trên điện thoại bạn, mở Limusic: Cài đặt > Các thiết bị",
+			"step_open": "Trên điện thoại bạn, mở Vibratunes: Cài đặt > Các thiết bị",
 			"step_type": "Nhập mã này",
 			"custom_server": "Trong máy chủ này, nhập {invite}",
 			"expires_in": "Hết hạn trong {time}",
@@ -1085,14 +1085,13 @@
 		"translation": "Bản dịch",
 		"translation_hint": "Hiển thị bản dịch bên dưới từng dòng lời bài hát (nếu nguồn hỗ trợ)",
 		"about": {
-			"boidu": "Cơ sở dữ liệu Better Lyrics. Đồng bộ từng từ cho các bài hát đã từng được tìm kiếm.",
 			"lyricsplus": "Lời bài hát Apple Music, đồng bộ từng từ, kèm phiên âm La-tinh chính thức của Apple.",
 			"lrclib": "Thư viện lời bài hát đồng bộ mở, độ bao phủ phong phú nhất.",
 			"youtube": "Lời bài hát chính thức từ YouTube Music (nếu có bản quyền).",
 			"netease": "Kho nhạc Trung Quốc lớn. Có thể có bản dịch tiếng Trung dưới nhiều bài hát.",
 			"qq": "Kho nhạc Trung Quốc, rất mạnh về Mandopop và Cantopop.",
 			"kugou": "Kho nhạc Trung Quốc dành cho các bài hát hiếm hơn.",
-			"limusic": "Lời bài hát riêng của Limusic, luôn theo từng từ, khớp chính xác với video."
+			"limusic": "Lời bài hát riêng của Vibratunes, luôn theo từng từ, khớp chính xác với video."
 		},
 		"text_size": "Cỡ chữ",
 		"text_size_hint": "Điều chỉnh cỡ chữ của lời bài hát",
@@ -1113,10 +1112,10 @@
 		"report_send": "Gửi báo cáo",
 		"reported": "Đã báo cáo. Người kiểm duyệt sẽ xem xét.",
 		"feedback_own": "Đây là lời bài hát do bạn đóng góp.",
-		"feedback_gone": "Lời bài hát này không còn trên Limusic.",
+		"feedback_gone": "Lời bài hát này không còn trên Vibratunes.",
 		"feedback_rate_limited": "Thao tác quá nhanh. Vui lòng thử lại sau.",
 		"feedback_banned": "Tài khoản này không thể bình chọn hoặc báo cáo.",
-		"feedback_failed": "Không thể kết nối tới Limusic Lyrics nên chưa lưu được.",
+		"feedback_failed": "Không thể kết nối tới Vibratunes Lyrics nên chưa lưu được.",
 		"sync": "Đồng bộ lời bài hát này",
 		"sync_hint": "Chạm theo nhịp một lần. Mọi người đều có bản từng từ.",
 		"improve": "Cải thiện lời bài hát này",
@@ -1478,7 +1477,7 @@
 			"up_next_empty": "Không có bài nào tiếp theo."
 		},
 		"setup": {
-			"desc": "Lời nhạc được tách ra ngay trên máy tính của bạn bởi Limusic. Hãy chọn 1 chất lượng để tải 1 lần, bạn có thể đổi lựa chọn của mình lúc sau.",
+			"desc": "Lời nhạc được tách ra ngay trên máy tính của bạn bởi Vibratunes. Hãy chọn 1 chất lượng để tải 1 lần, bạn có thể đổi lựa chọn của mình lúc sau.",
 			"cache": "Bài hát đã chuẩn bị được lưu trên ổ đĩa của bạn, để lần sau bài được chơi lập tức.",
 			"download": "Tải {size}",
 			"use": "Sử dụng {name}",
@@ -1488,12 +1487,12 @@
 			"progress": "{done} trên {total} MB"
 		},
 		"unavailable": {
-			"not_installed": "Không có chế độ Karaoke trong phiên bản này của Limusic.",
-			"corrupt": "Các tệp của ứng dụng Karaoke bị hỏng. Hãy thử bật lại Karaoke; nếu vẫn không được, hãy cài đặt lại Limusic.",
+			"not_installed": "Không có chế độ Karaoke trong phiên bản này của Vibratunes.",
+			"corrupt": "Các tệp của ứng dụng Karaoke bị hỏng. Hãy thử bật lại Karaoke; nếu vẫn không được, hãy cài đặt lại Vibratunes.",
 			"vc_runtime": "Karaoke cần phiên bản Microsoft Visual C++ Redistributable (14.44 trở lên).",
 			"load_failed": "Không thể bật Karaoke trên máy tính này.",
 			"proxy": "Karaoke không khả dụng khi đang dùng proxy.",
-			"stopped": "Karaoke dừng đột ngột. Chạy lại Limusic để bật lại."
+			"stopped": "Karaoke dừng đột ngột. Chạy lại Vibratunes để bật lại."
 		},
 		"error": {
 			"failed": "Không thể tách lời nhạc từ bài này.",
@@ -1620,7 +1619,7 @@
 		"send_then_review": "Sẽ có một người sẽ kiểm duyệt lời bài hát của bạn trước khi đăng lên.",
 		"send_then_live": "Chúng được đăng ngay lập tức.",
 		"sent_published_title": "Lời bài hát của bạn đã được đăng",
-		"sent_pending": "Lời bài hát của bạn sẽ được đăng sau khi đã kiểm duyệt. Cảm ơn bạn vì đã đóng góp vào Limusic Lyrics.",
+		"sent_pending": "Lời bài hát của bạn sẽ được đăng sau khi đã kiểm duyệt. Cảm ơn bạn vì đã đóng góp vào Vibratunes Lyrics.",
 		"err_stale": "Phiên bản của người khác đã được đăng. Bản nháp của bạn đã được lưu. Bắt đầu lại từ phiên bản mới, hoặc gửi bản nháp của bạn.",
 		"err_unchanged": "Lời bài hát này giống với lời đã đăng."
 	},
