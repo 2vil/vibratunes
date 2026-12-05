@@ -1,7 +1,7 @@
 export type PlatformId = 'linux' | 'windows' | 'macos' | 'android';
 
-export const DESKTOP_VERSION = '1.0.0';
-export const ANDROID_VERSION = '1.0.0';
+export const DESKTOP_VERSION = '1.1.0';
+export const ANDROID_VERSION = '1.1.0';
 
 export const DESKTOP_REPO = 'https://github.com/2vil/vibratunes';
 export const ANDROID_REPO = 'https://github.com/2vil/vibratunes-android';
