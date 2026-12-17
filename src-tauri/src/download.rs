@@ -21,6 +21,59 @@ const DEFAULT_MAX_CONCURRENT_DOWNLOADS: usize = 3;
 /// stack chokes under full parallel chunk load (observed: session death every couple of minutes
 /// with 3-5 streams), while two transfers sail through.
 const TUNNEL_CONCURRENCY_CAP: usize = 2;
+/// Consecutive attempts that make no byte progress before a download is failed. An attempt that
+/// moves bytes (even slowly, through a dying tunnel) resets the count: the budget is patience
+/// for outages, not a cap on how long a working transfer may take.
+const MAX_NO_PROGRESS_ATTEMPTS: u32 = 5;
+/// No byte for this long mid-chunk counts as a stall (tunnel blackholed the flow) and retries
+/// the chunk instead of waiting on a socket that will never answer.
+const STALL_TIMEOUT_SECS: u64 = 15;
+
+/// Why a download attempt stopped: retryable failures (network, expired stream URL, stall) are
+/// worth another try from the `.part` offset; fatal ones (disk, local filesystem) are not. The
+/// wrapped string is the user-visible message, kept byte-identical to what the panel matched on
+/// before (`Stream read error:`, `error sending request`...).
+#[derive(Debug)]
+enum DlError {
+    Retryable(String),
+    Fatal(String),
+}
+
+impl DlError {
+    fn retryable(msg: impl Into<String>) -> Self {
+        DlError::Retryable(msg.into())
+    }
+    fn fatal(msg: impl Into<String>) -> Self {
+        DlError::Fatal(msg.into())
+    }
+}
+
+/// Classify an HTTP status from the stream host. 403/404/410 on a googlevideo URL usually mean
+/// the signed URL expired (or is bound to the IP that resolved it) - a re-resolve fixes it, and
+/// the `.part` offset carries over. 429/5xx are the host asking for a pause. Anything else
+/// (400, 401...) will not fix itself.
+fn classify_http(status: reqwest::StatusCode) -> DlError {
+    let msg = format!("HTTP error: {status}");
+    if status == reqwest::StatusCode::FORBIDDEN
+        || status == reqwest::StatusCode::NOT_FOUND
+        || status == reqwest::StatusCode::GONE
+        || status == reqwest::StatusCode::TOO_MANY_REQUESTS
+        || status.is_server_error()
+    {
+        DlError::retryable(msg)
+    } else {
+        DlError::fatal(msg)
+    }
+}
+
+/// Pause between attempts: 5s doubling to a 60s cap, plus up to 2s of jitter so a playlist of
+/// stalled downloads does not resume in lockstep and re-choke the tunnel together.
+fn retry_backoff(consecutive_failures: u32) -> Duration {
+    let shift = consecutive_failures.saturating_sub(1).min(16);
+    let base = (5u64 << shift).min(60);
+    let jitter = u64::from(rand::random::<u8>() % 3);
+    Duration::from_secs(base + jitter)
+}
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -50,6 +103,12 @@ pub struct DownloadTask {
     /// Where the download was headed (playlist subfolder). Kept on the task so a retry lands in
     /// the same place; the failed card is the only source for it once the queue entry is gone.
     pub subfolder: Option<String>,
+    /// 1-based number of the current attempt while the task is backing off between tries
+    /// (0 before the first attempt). The panel turns it into a localized "retrying" line.
+    pub attempt: u32,
+    /// Attempts allowed without making any progress before the task is given up on: attempts
+    /// that move bytes reset the counter, so this is a no-progress budget, not a lifetime cap.
+    pub max_attempts: u32,
 }
 
 pub struct DownloadManager {
@@ -115,6 +174,8 @@ impl DownloadManager {
                     error: None,
                     file_path: Some(t.file_path),
                     subfolder: None,
+                    attempt: 0,
+                    max_attempts: MAX_NO_PROGRESS_ATTEMPTS,
                 });
             } else {
                 let _ = self.db.delete_download(&t.video_id);
@@ -398,7 +459,7 @@ impl DownloadManager {
             // Offset against any pending reductions before adding fresh permits
             let to_add = self
                 .pending_reductions
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |cur| {
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |cur| {
                     if cur >= diff {
                         Some(cur - diff)
                     } else {
@@ -623,6 +684,8 @@ impl DownloadManager {
                     error: None,
                     file_path: Some(existing.file_path),
                     subfolder: subfolder.clone(),
+                    attempt: 0,
+                    max_attempts: MAX_NO_PROGRESS_ATTEMPTS,
                 };
                 let _ = self.app.emit("download-progress", task.clone());
                 return task.id;
@@ -663,6 +726,8 @@ impl DownloadManager {
                 error: None,
                 file_path: Some(file_str),
                 subfolder: subfolder.clone(),
+                attempt: 0,
+                max_attempts: MAX_NO_PROGRESS_ATTEMPTS,
             };
             let _ = self.app.emit("download-progress", task.clone());
             return task.id;
@@ -683,6 +748,8 @@ impl DownloadManager {
             error: None,
             file_path: None,
             subfolder: subfolder.clone(),
+            attempt: 0,
+            max_attempts: MAX_NO_PROGRESS_ATTEMPTS,
         };
 
         if let Ok(mut tasks) = self.tasks.lock() {
@@ -714,8 +781,10 @@ impl DownloadManager {
     /// Wraps [`run_download`] with automatic retries. Through the tunnel, network failures are
     /// the norm rather than the exception - the WireGuard session dies under load and the
     /// watchdog rebuilds it shortly after - so a failure is a reason to try again, not to give
-    /// up. The card shows queued-with-reason while backing off, and becomes Failed only after
-    /// [`MAX_DOWNLOAD_ATTEMPTS`] misses.
+    /// up. Each retry re-resolves the stream (signed URLs expire) and resumes from the `.part`
+    /// offset the failed attempt reached. The card shows Queued with its attempt count while
+    /// backing off, and becomes Failed only after [`MAX_NO_PROGRESS_ATTEMPTS`] attempts in a
+    /// row that moved no bytes, or immediately on a fatal error.
     async fn run_download_with_retries(
         &self,
         task_id: String,
@@ -727,22 +796,9 @@ impl DownloadManager {
         is_upload: bool,
         subfolder: Option<String>,
     ) {
-        const MAX_ATTEMPTS: u32 = 3;
-        let mut last_error = String::new();
-        for attempt in 1..=MAX_ATTEMPTS {
-            if attempt > 1 {
-                let wait = Duration::from_secs(20 * u64::from(attempt - 1)); // 20 s, then 40 s
-                let note = format!("retry {attempt}/{MAX_ATTEMPTS} after {wait:?}");
-                self.update_task(&task_id, |t| {
-                    t.status = DownloadStatus::Queued;
-                    t.error = Some(note.clone());
-                });
-                tracing::warn!(attempt, error = %last_error, "retrying download after backoff");
-                tokio::time::sleep(wait).await;
-                if self.is_cancelled(&task_id) {
-                    return;
-                }
-            }
+        let mut failures_without_progress: u32 = 0;
+        loop {
+            let bytes_before = self.task_bytes_downloaded(&task_id);
             match self
                 .run_download(
                     task_id.clone(),
@@ -757,10 +813,52 @@ impl DownloadManager {
                 .await
             {
                 Ok(()) => return,
-                Err(e) => last_error = e,
+                Err(DlError::Fatal(m)) => {
+                    self.fail_task(&task_id, m);
+                    return;
+                }
+                Err(DlError::Retryable(m)) => {
+                    if self.is_cancelled(&task_id) {
+                        return;
+                    }
+                    if self.task_bytes_downloaded(&task_id) > bytes_before {
+                        failures_without_progress = 0;
+                    } else {
+                        failures_without_progress += 1;
+                    }
+                    if failures_without_progress >= MAX_NO_PROGRESS_ATTEMPTS {
+                        self.fail_task(&task_id, m);
+                        return;
+                    }
+                    let attempt = failures_without_progress + 1;
+                    let wait = retry_backoff(attempt);
+                    self.update_task(&task_id, |t| {
+                        t.status = DownloadStatus::Queued;
+                        t.error = None;
+                        t.attempt = attempt;
+                        t.max_attempts = MAX_NO_PROGRESS_ATTEMPTS;
+                    });
+                    tracing::warn!(
+                        attempt,
+                        error = %m,
+                        "retrying download after backoff, resuming from .part offset"
+                    );
+                    tokio::time::sleep(wait).await;
+                    if self.is_cancelled(&task_id) {
+                        return;
+                    }
+                }
             }
         }
-        self.fail_task(&task_id, last_error);
+    }
+
+    fn task_bytes_downloaded(&self, task_id: &str) -> u64 {
+        match self.tasks.lock() {
+            Ok(tasks) => {
+                tasks.iter().find(|t| t.id == task_id).map(|t| t.bytes_downloaded).unwrap_or(0)
+            }
+            Err(_) => 0,
+        }
     }
 
     async fn run_download(
@@ -773,7 +871,7 @@ impl DownloadManager {
         thumbnail: Option<String>,
         is_upload: bool,
         subfolder: Option<String>,
-    ) -> Result<(), String> {
+    ) -> Result<(), DlError> {
         use std::sync::atomic::Ordering;
         let _permit = loop {
             if self.is_cancelled(&task_id) {
@@ -788,7 +886,7 @@ impl DownloadManager {
             if self.pending_reductions.load(Ordering::SeqCst) > 0 {
                 if self
                     .pending_reductions
-                    .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |v| {
+                    .try_update(Ordering::SeqCst, Ordering::SeqCst, |v| {
                         if v > 0 {
                             Some(v - 1)
                         } else {
@@ -838,6 +936,8 @@ impl DownloadManager {
 
         self.update_task(&task_id, |t| {
             t.status = DownloadStatus::Downloading;
+            t.attempt = 0;
+            t.error = None;
         });
 
         let target_dir = match subfolder {
@@ -848,7 +948,7 @@ impl DownloadManager {
         };
 
         if let Err(e) = tokio::fs::create_dir_all(&target_dir).await {
-            return Err(format!("Cannot create folder: {e}"));
+            return Err(DlError::fatal(format!("Cannot create folder: {e}")));
         }
 
         // 1. Resolve stream via orchestrator with respect to disabled stream clients
@@ -862,7 +962,7 @@ impl DownloadManager {
             {
                 Ok(data) => data,
                 Err(e) => {
-                    return Err(format!("Failed to resolve stream: {e:?}"));
+                    return Err(DlError::retryable(format!("Failed to resolve stream: {e:?}")));
                 }
             };
 
@@ -905,226 +1005,46 @@ impl DownloadManager {
         }
         let part_path = PathBuf::from(format!("{}.part", final_path.to_string_lossy()));
 
-        // 3. Download stream chunks using shared HTTP client (respects user proxy)
+        // 3. Download stream chunks using shared HTTP client (respects user proxy), resuming
+        //    from any `.part` bytes a previous attempt reached.
         let client = crate::http::client();
-
-        let mut pos: u64 = 0;
-        let mut total_bytes: u64 = 0;
-
-        // Open part file
-        let mut file = match tokio::fs::File::create(&part_path).await {
-            Ok(f) => f,
-            Err(e) => {
-                return Err(format!("Cannot create file: {e}"));
+        let last_emit = Mutex::new((0u32, std::time::Instant::now()));
+        let on_progress = |pos: u64, total: u64| {
+            let new_pct = if total > 0 { ((pos as f64 / total as f64) * 100.0) as u32 } else { 0 };
+            let mut emit = last_emit.lock().unwrap();
+            let now = std::time::Instant::now();
+            if new_pct == emit.0 && now.duration_since(emit.1) < Duration::from_millis(250) {
+                return;
             }
+            *emit = (new_pct, now);
+            drop(emit);
+            self.update_task(&task_id, |t| {
+                t.bytes_downloaded = pos;
+                if total > 0 {
+                    t.total_bytes = total;
+                    t.progress = (pos as f64 / total as f64 * 100.0) as f32;
+                }
+            });
         };
-
-        use tokio::io::AsyncWriteExt;
-
-        let mut last_emitted_pct = 0u32;
-        let mut last_emitted_time = std::time::Instant::now();
-
-        loop {
-            if self.is_cancelled(&task_id) {
+        let cancelled = || self.is_cancelled(&task_id);
+        let outcome = download_part_file(
+            &client,
+            &playback_data.stream_url,
+            &playback_data.headers,
+            &part_path,
+            &format!("{video_id}:{}", playback_data.itag),
+            &cancelled,
+            &on_progress,
+        )
+        .await;
+        match outcome {
+            Ok(Some(_)) => {}
+            Ok(None) => {
                 let _ = tokio::fs::remove_file(&part_path).await;
                 return Ok(());
             }
-
-            let last = if total_bytes > 0 {
-                (pos + CHUNK_SIZE - 1).min(total_bytes - 1)
-            } else {
-                pos + CHUNK_SIZE - 1
-            };
-
-            // One chunk = one ranged request streamed into the part file. Transient failures
-            // (tunnel blip, packet loss through the WireGuard stack) retry the SAME range with a
-            // growing pause - the watchdog rebuilds the interface within ~40 s, so a patient
-            // chunk outlives the outage. The file is truncated back to `pos` before each retry:
-            // bytes of a failed attempt must not leak into the stream. Hard errors (HTTP status,
-            // server ignoring Range) fail the task - its own retry re-resolves the URL.
-            let mut chunk_retries: u32 = 0;
-            let chunk_bytes: u64 = loop {
-                if self.is_cancelled(&task_id) {
-                    let _ = tokio::fs::remove_file(&part_path).await;
-                    return Ok(());
-                }
-                if chunk_retries > 0 {
-                    let wait = Duration::from_secs(5 * u64::from(chunk_retries));
-                    tracing::warn!(
-                        pos,
-                        attempt = chunk_retries,
-                        "chunk failed, retrying after backoff"
-                    );
-                    tokio::time::sleep(wait).await;
-                    if self.is_cancelled(&task_id) {
-                        let _ = tokio::fs::remove_file(&part_path).await;
-                        return Ok(());
-                    }
-                    if let Err(e) = file.set_len(pos).await {
-                        return Err(format!("File truncate error: {e}"));
-                    }
-                    use tokio::io::AsyncSeekExt as _;
-                    file.seek(std::io::SeekFrom::Start(pos))
-                        .await
-                        .map_err(|e| format!("File seek error: {e}"))?;
-                }
-
-                let mut req = client
-                    .get(&playback_data.stream_url)
-                    .header(reqwest::header::RANGE, format!("bytes={pos}-{last}"))
-                    .timeout(Duration::from_secs(30));
-
-                for (k, v) in &playback_data.headers {
-                    if let (Ok(hk), Ok(hv)) = (
-                        reqwest::header::HeaderName::from_bytes(k.as_bytes()),
-                        reqwest::header::HeaderValue::from_str(v),
-                    ) {
-                        req = req.header(hk, hv);
-                    }
-                }
-
-                let resp = match req.send().await {
-                    Ok(r)
-                        if r.status().is_success()
-                            || r.status() == reqwest::StatusCode::PARTIAL_CONTENT =>
-                    {
-                        r
-                    }
-                    Ok(r) => {
-                        let status = r.status();
-                        let _ = tokio::fs::remove_file(&part_path).await;
-                        return Err(format!("HTTP error: {status}"));
-                    }
-                    Err(e) => {
-                        chunk_retries += 1;
-                        if chunk_retries > CHUNK_RETRIES {
-                            let _ = tokio::fs::remove_file(&part_path).await;
-                            return Err(format!("Download network error: {e}"));
-                        }
-                        continue;
-                    }
-                };
-
-                // For offset > 0, the server MUST return 206 Partial Content matching the requested
-                // offset. A 200 OK would mean the server ignored Range and resent the whole file
-                // from byte 0. That is a logic error, not a transient one: fail the task.
-                let status = resp.status();
-                if pos > 0 {
-                    if status != reqwest::StatusCode::PARTIAL_CONTENT {
-                        let _ = tokio::fs::remove_file(&part_path).await;
-                        return Err(format!(
-                            "Server ignored Range request for byte {pos} (status {status})"
-                        ));
-                    }
-                    if let Some(cr) = resp
-                        .headers()
-                        .get(reqwest::header::CONTENT_RANGE)
-                        .and_then(|v| v.to_str().ok())
-                    {
-                        if let Some(range_part) = cr.strip_prefix("bytes ") {
-                            if let Some(dash) = range_part.find('-') {
-                                if let Ok(start) = range_part[..dash].trim().parse::<u64>() {
-                                    if start != pos {
-                                        let _ = tokio::fs::remove_file(&part_path).await;
-                                        return Err(format!(
-                                            "Content-Range start mismatch: expected {pos}, got {start}"
-                                        ));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Extract total bytes from Content-Range
-                if total_bytes == 0 {
-                    if let Some(cr) = resp.headers().get(reqwest::header::CONTENT_RANGE) {
-                        if let Ok(s) = cr.to_str() {
-                            if let Some(slash) = s.rfind('/') {
-                                if let Ok(tot) = s[slash + 1..].trim().parse::<u64>() {
-                                    total_bytes = tot;
-                                }
-                            }
-                        }
-                    }
-                    if total_bytes == 0 {
-                        if let Some(cl) = resp.content_length() {
-                            total_bytes = cl;
-                        }
-                    }
-                }
-
-                let mut stream = resp.bytes_stream();
-                let mut streamed: u64 = 0;
-                let mut stream_err: Option<String> = None;
-                while let Some(item) = stream.next().await {
-                    if self.is_cancelled(&task_id) {
-                        let _ = tokio::fs::remove_file(&part_path).await;
-                        return Ok(());
-                    }
-                    match item {
-                        Ok(bytes) => {
-                            let len = bytes.len() as u64;
-                            if let Err(e) = file.write_all(&bytes).await {
-                                return Err(format!("File write error: {e}"));
-                            }
-                            pos += len;
-                            streamed += len;
-                            let new_pct = if total_bytes > 0 {
-                                ((pos as f64 / total_bytes as f64) * 100.0) as u32
-                            } else {
-                                0
-                            };
-                            let now_inst = std::time::Instant::now();
-                            if new_pct != last_emitted_pct
-                                || now_inst.duration_since(last_emitted_time)
-                                    >= Duration::from_millis(250)
-                            {
-                                last_emitted_pct = new_pct;
-                                last_emitted_time = now_inst;
-                                self.update_task(&task_id, |t| {
-                                    t.bytes_downloaded = pos;
-                                    t.total_bytes = total_bytes;
-                                    if total_bytes > 0 {
-                                        t.progress =
-                                            ((pos as f64 / total_bytes as f64) * 100.0) as f32;
-                                    }
-                                });
-                            }
-                        }
-                        Err(e) => {
-                            stream_err = Some(format!("Stream read error: {e}"));
-                            break;
-                        }
-                    }
-                }
-                if let Some(err) = stream_err {
-                    chunk_retries += 1;
-                    if chunk_retries > CHUNK_RETRIES {
-                        let _ = tokio::fs::remove_file(&part_path).await;
-                        return Err(err);
-                    }
-                    continue;
-                }
-                break streamed;
-            };
-            if total_bytes > 0 && pos >= total_bytes {
-                break;
-            }
-            if chunk_bytes == 0 {
-                if total_bytes > 0 {
-                    let _ = tokio::fs::remove_file(&part_path).await;
-                    return Err(format!("Download ended early at {pos} of {total_bytes} bytes"));
-                }
-                break;
-            }
+            Err(e) => return Err(e),
         }
-
-        if let Err(e) = file.flush().await {
-            let _ = tokio::fs::remove_file(&part_path).await;
-            return Err(format!("File flush error: {e}"));
-        }
-        drop(file);
 
         if self.is_cancelled(&task_id) {
             let _ = tokio::fs::remove_file(&part_path).await;
@@ -1133,8 +1053,9 @@ impl DownloadManager {
 
         // Rename part to final path
         if let Err(e) = tokio::fs::rename(&part_path, &final_path).await {
-            return Err(format!("File rename error: {e}"));
+            return Err(DlError::fatal(format!("File rename error: {e}")));
         }
+        let _ = tokio::fs::remove_file(format!("{}.meta", part_path.to_string_lossy())).await;
 
         if self.is_cancelled(&task_id) {
             let _ = tokio::fs::remove_file(&final_path).await;
@@ -1305,6 +1226,244 @@ impl DownloadManager {
             t.error = Some(error);
         });
     }
+}
+
+/// Stream `stream_url` into `part_path` in bounded ranged chunks, resuming from whatever bytes
+/// are already there. A `.part.meta` sidecar holds `resume_key` (video id + itag): a re-resolve
+/// that lands on a different rendition restarts from 0 instead of splicing two files together.
+///
+/// Transient chunk failures (reset, stall) retry the same range from the current offset with a
+/// growing pause. HTTP status failures are returned classified ([`classify_http`]) WITHOUT
+/// deleting the `.part`, so the caller's next attempt re-resolves the (expired) URL and resumes
+/// where this one stopped. `Ok(None)` means the caller cancelled.
+async fn download_part_file(
+    client: &reqwest::Client,
+    stream_url: &str,
+    headers: &std::collections::HashMap<String, String>,
+    part_path: &Path,
+    resume_key: &str,
+    is_cancelled: &(dyn Fn() -> bool + Send + Sync),
+    on_progress: &(dyn Fn(u64, u64) + Send + Sync),
+) -> Result<Option<u64>, DlError> {
+    use tokio::io::AsyncWriteExt as _;
+
+    let meta_path = PathBuf::from(format!("{}.meta", part_path.to_string_lossy()));
+    let mut file = tokio::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(part_path)
+        .await
+        .map_err(|e| DlError::fatal(format!("Cannot create file: {e}")))?;
+    let mut pos: u64 = file
+        .metadata()
+        .await
+        .map_err(|e| DlError::fatal(format!("Cannot stat partial file: {e}")))?
+        .len();
+    let meta_ok = tokio::fs::read_to_string(&meta_path)
+        .await
+        .map(|s| s.trim() == resume_key)
+        .unwrap_or(false);
+    if pos > 0 && !meta_ok {
+        file.set_len(0).await.map_err(|e| DlError::fatal(format!("File truncate error: {e}")))?;
+        pos = 0;
+    }
+    if pos == 0 {
+        let _ = tokio::fs::write(&meta_path, resume_key).await;
+    }
+    on_progress(pos, 0);
+
+    let mut total_bytes: u64 = 0;
+
+    loop {
+        if is_cancelled() {
+            return Ok(None);
+        }
+
+        let last = if total_bytes > 0 {
+            (pos + CHUNK_SIZE - 1).min(total_bytes - 1)
+        } else {
+            pos + CHUNK_SIZE - 1
+        };
+
+        // One chunk = one ranged request streamed into the part file. Transient failures
+        // (tunnel blip, packet loss through the WireGuard stack) retry the SAME range with a
+        // growing pause, keeping the bytes already written: the retry resumes at `pos`, it
+        // does not restart the chunk, let alone the file.
+        let mut chunk_retries: u32 = 0;
+        let chunk_bytes: u64 = loop {
+            if is_cancelled() {
+                return Ok(None);
+            }
+            if chunk_retries > 0 {
+                let wait = Duration::from_secs(5 * u64::from(chunk_retries));
+                tracing::warn!(
+                    pos,
+                    attempt = chunk_retries,
+                    "chunk failed, retrying after backoff"
+                );
+                tokio::time::sleep(wait).await;
+                if is_cancelled() {
+                    return Ok(None);
+                }
+                file.set_len(pos)
+                    .await
+                    .map_err(|e| DlError::fatal(format!("File truncate error: {e}")))?;
+                use tokio::io::AsyncSeekExt as _;
+                file.seek(std::io::SeekFrom::Start(pos))
+                    .await
+                    .map_err(|e| DlError::fatal(format!("File seek error: {e}")))?;
+            }
+
+            let mut req = client
+                .get(stream_url)
+                .header(reqwest::header::RANGE, format!("bytes={pos}-{last}"))
+                .timeout(Duration::from_secs(30));
+
+            for (k, v) in headers {
+                if let (Ok(hk), Ok(hv)) = (
+                    reqwest::header::HeaderName::from_bytes(k.as_bytes()),
+                    reqwest::header::HeaderValue::from_str(v),
+                ) {
+                    req = req.header(hk, hv);
+                }
+            }
+
+            let resp = match req.send().await {
+                Ok(r)
+                    if r.status().is_success()
+                        || r.status() == reqwest::StatusCode::PARTIAL_CONTENT =>
+                {
+                    r
+                }
+                Ok(r) => return Err(classify_http(r.status())),
+                Err(e) => {
+                    chunk_retries += 1;
+                    if chunk_retries > CHUNK_RETRIES {
+                        return Err(DlError::retryable(format!("Download network error: {e}")));
+                    }
+                    continue;
+                }
+            };
+
+            // For an offset > 0 the server MUST answer with the requested range. A 200 means it
+            // ignored Range and is sending the whole file: restart from 0 and consume THAT
+            // response instead of failing (the old code deleted the .part and gave up the
+            // attempt). Any other non-206 success is not the range we asked for: retryable.
+            let status = resp.status();
+            if pos > 0 {
+                if status == reqwest::StatusCode::OK {
+                    file.set_len(0)
+                        .await
+                        .map_err(|e| DlError::fatal(format!("File truncate error: {e}")))?;
+                    pos = 0;
+                    total_bytes = 0;
+                    let _ = tokio::fs::write(&meta_path, resume_key).await;
+                } else if status != reqwest::StatusCode::PARTIAL_CONTENT {
+                    return Err(DlError::retryable(format!(
+                        "Server ignored Range request for byte {pos} (status {status})"
+                    )));
+                }
+            }
+            if pos > 0 {
+                if let Some(cr) =
+                    resp.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v| v.to_str().ok())
+                {
+                    if let Some(range_part) = cr.strip_prefix("bytes ") {
+                        if let Some(dash) = range_part.find('-') {
+                            if let Ok(start) = range_part[..dash].trim().parse::<u64>() {
+                                if start != pos {
+                                    return Err(DlError::retryable(format!(
+                                        "Content-Range start mismatch: expected {pos}, got {start}"
+                                    )));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Extract total bytes from Content-Range
+            if total_bytes == 0 {
+                if let Some(cr) = resp.headers().get(reqwest::header::CONTENT_RANGE) {
+                    if let Ok(s) = cr.to_str() {
+                        if let Some(slash) = s.rfind('/') {
+                            if let Ok(tot) = s[slash + 1..].trim().parse::<u64>() {
+                                total_bytes = tot;
+                            }
+                        }
+                    }
+                }
+                if total_bytes == 0 {
+                    if let Some(cl) = resp.content_length() {
+                        total_bytes = cl;
+                    }
+                }
+            }
+
+            let mut stream = resp.bytes_stream();
+            let mut streamed: u64 = 0;
+            let mut stream_err: Option<String> = None;
+            loop {
+                if is_cancelled() {
+                    return Ok(None);
+                }
+                // Stall watchdog: no byte for STALL_TIMEOUT_SECS means the tunnel blackholed
+                // the flow - retry the chunk from the current offset instead of hanging.
+                let item = match tokio::time::timeout(
+                    Duration::from_secs(STALL_TIMEOUT_SECS),
+                    stream.next(),
+                )
+                .await
+                {
+                    Ok(item) => item,
+                    Err(_) => {
+                        stream_err = Some(format!(
+                            "Stream read error: timed out after {STALL_TIMEOUT_SECS}s without data"
+                        ));
+                        break;
+                    }
+                };
+                let Some(item) = item else { break };
+                match item {
+                    Ok(bytes) => {
+                        let len = bytes.len() as u64;
+                        if let Err(e) = file.write_all(&bytes).await {
+                            return Err(DlError::fatal(format!("File write error: {e}")));
+                        }
+                        pos += len;
+                        streamed += len;
+                        on_progress(pos, total_bytes);
+                    }
+                    Err(e) => {
+                        stream_err = Some(format!("Stream read error: {e}"));
+                        break;
+                    }
+                }
+            }
+            if let Some(err) = stream_err {
+                chunk_retries += 1;
+                if chunk_retries > CHUNK_RETRIES {
+                    return Err(DlError::retryable(err));
+                }
+                continue;
+            }
+            break streamed;
+        };
+        if total_bytes > 0 && pos >= total_bytes {
+            break;
+        }
+        if chunk_bytes == 0 {
+            if total_bytes > 0 && pos < total_bytes {
+                return Err(DlError::retryable(format!(
+                    "Download ended early at {pos} of {total_bytes} bytes"
+                )));
+            }
+            break;
+        }
+    }
+
+    file.flush().await.map_err(|e| DlError::fatal(format!("File flush error: {e}")))?;
+    Ok(Some(total_bytes))
 }
 
 fn is_m4a_itag(itag: i64) -> bool {
@@ -1527,6 +1686,134 @@ mod tests {
             "https://i.ytimg.com/vi/abc/hqdefault.jpg"
         );
         assert_eq!(force_jpeg_url(""), "");
+    }
+
+    #[test]
+    fn classify_http_statuses() {
+        use reqwest::StatusCode;
+        for s in [
+            StatusCode::FORBIDDEN,
+            StatusCode::NOT_FOUND,
+            StatusCode::GONE,
+            StatusCode::TOO_MANY_REQUESTS,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            StatusCode::BAD_GATEWAY,
+        ] {
+            assert!(matches!(classify_http(s), DlError::Retryable(_)), "{s}");
+        }
+        for s in [StatusCode::BAD_REQUEST, StatusCode::UNAUTHORIZED, StatusCode::METHOD_NOT_ALLOWED]
+        {
+            assert!(matches!(classify_http(s), DlError::Fatal(_)), "{s}");
+        }
+    }
+
+    #[test]
+    fn retry_backoff_grows_and_caps() {
+        for failures in 1..=8u32 {
+            let base = (5u64 << (failures - 1).min(16)).min(60);
+            let secs = retry_backoff(failures).as_secs();
+            assert!(
+                (base..=base + 2).contains(&secs),
+                "failures={failures} secs={secs} base={base}"
+            );
+        }
+    }
+
+    /// The regression this rework fixes: a connection drop mid-chunk, then a 403 (expired
+    /// signed URL), must not lose the bytes already downloaded. The next call resumes at the
+    /// offset the drop reached - the server must see Range start 4000, not 0, twice.
+    #[tokio::test]
+    async fn part_file_resumes_after_drop_and_403() {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+        let data: Vec<u8> = (0..10_000u32).map(|i| (i % 251) as u8).collect();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let ranges = Arc::new(Mutex::new(Vec::<u64>::new()));
+        let server_data = data.clone();
+        let server_ranges = ranges.clone();
+        let server = tokio::spawn(async move {
+            let mut served = 0usize;
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { break };
+                let mut buf = vec![0u8; 8192];
+                let mut req = String::new();
+                loop {
+                    let n = sock.read(&mut buf).await.unwrap_or(0);
+                    if n == 0 {
+                        break;
+                    }
+                    req.push_str(&String::from_utf8_lossy(&buf[..n]));
+                    if req.contains("\r\n\r\n") {
+                        break;
+                    }
+                }
+                let start: u64 = req
+                    .lines()
+                    .find_map(|l| {
+                        let l = l.to_ascii_lowercase();
+                        l.strip_prefix("range: bytes=")?.split('-').next()?.trim().parse().ok()
+                    })
+                    .unwrap_or(0);
+                server_ranges.lock().unwrap().push(start);
+                let idx = served;
+                served += 1;
+                let mut resp: Vec<u8> = match idx {
+                    // 200 with a body that dies after 4000 bytes (dropped connection).
+                    0 => format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        server_data.len()
+                    )
+                    .into_bytes(),
+                    1 => b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        .to_vec(),
+                    _ => format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {}-{}/{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        start,
+                        server_data.len() - 1,
+                        server_data.len(),
+                        server_data.len() as u64 - start
+                    )
+                    .into_bytes(),
+                };
+                if idx == 0 {
+                    resp.extend_from_slice(&server_data[..4000]);
+                } else if idx >= 2 {
+                    resp.extend_from_slice(&server_data[start as usize..]);
+                }
+                let _ = sock.write_all(&resp).await;
+                let _ = sock.shutdown().await;
+            }
+        });
+
+        let dir = std::env::temp_dir().join(format!("vibratunes-dl-test-{}", std::process::id()));
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        let part = dir.join("song.opus.part");
+        let client = reqwest::Client::new();
+        let headers = std::collections::HashMap::new();
+        let url = format!("http://{addr}/file");
+        let never = || false;
+        let noop = |_pos: u64, _total: u64| {};
+
+        // First call: drop at 4000, chunk retry hits the 403 - classified retryable, and the
+        // 4000 bytes on disk must survive for the caller's next attempt.
+        let first =
+            download_part_file(&client, &url, &headers, &part, "vid:251", &never, &noop).await;
+        assert!(
+            matches!(&first, Err(DlError::Retryable(m)) if m.contains("403")),
+            "first={first:?}"
+        );
+        assert_eq!(tokio::fs::metadata(&part).await.unwrap().len(), 4000);
+
+        // Second call (the retry): resumes at 4000 with a fresh request and completes.
+        let second =
+            download_part_file(&client, &url, &headers, &part, "vid:251", &never, &noop).await;
+        assert!(matches!(second, Ok(Some(10_000))), "second={second:?}");
+        assert_eq!(tokio::fs::read(&part).await.unwrap(), data);
+        assert_eq!(*ranges.lock().unwrap(), vec![0, 4000, 4000]);
+
+        server.abort();
+        let _ = tokio::fs::remove_dir_all(&dir).await;
     }
 }
 /// Walk `dir` recursively and recover every audio file this app wrote. The video id comes from

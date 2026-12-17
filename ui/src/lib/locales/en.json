@@ -2301,7 +2301,8 @@
 		"delete_all_success": "All downloads deleted",
 		"download": "Download",
 		"delete": "Delete downloaded file",
-		"deleted": "Deleted \"{title}\""
+		"deleted": "Deleted \"{title}\"",
+		"retrying": "Retrying ({attempt}/{max})…"
 	},
 	"backup": {
 		"export_title": "Export a backup",

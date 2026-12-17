@@ -1968,6 +1968,10 @@ export interface DownloadTask {
 	status: DownloadStatus;
 	error?: string;
 	file_path?: string;
+	/** Upcoming attempt number while backing off between retries (0 = first attempt). */
+	attempt: number;
+	/** Attempts allowed without progress before the task is failed. */
+	max_attempts: number;
 }
 
 export const downloadTrack = (song: SongItem, subfolder?: string) =>

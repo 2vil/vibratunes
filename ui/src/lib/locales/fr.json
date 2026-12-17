@@ -2301,7 +2301,8 @@
 		"delete_all_success": "Tous les téléchargements ont été supprimés",
 		"download": "Télécharger",
 		"delete": "Supprimer le fichier téléchargé",
-		"deleted": "« {title} » supprimé"
+		"deleted": "« {title} » supprimé",
+		"retrying": "Nouvel essai ({attempt}/{max})…"
 	},
 	"backup": {
 		"export_title": "Exporter une sauvegarde",

@@ -245,8 +245,10 @@
 							</div>
 						{:else if task.status === 'queued'}
 							<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-								{#if task.error}
-									<span class="truncate" title={task.error}>{task.error}</span>
+								{#if task.attempt > 0}
+									<span class="truncate"
+										>{t('download.retrying', { attempt: task.attempt, max: task.max_attempts })}</span
+									>
 								{:else}
 									<HugeiconsIcon icon={Loading03Icon} class="h-3.5 w-3.5 animate-spin opacity-60" />
 									<span>{t('download.status_queued')}</span>
