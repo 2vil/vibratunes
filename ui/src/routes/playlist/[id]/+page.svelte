@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack, tick } from "svelte";
+  import { setWebPref } from "$lib/webprefs";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { MediaQuery } from "svelte/reactivity";
@@ -525,7 +526,7 @@
       const all = JSON.parse(localStorage.getItem(SORT_STORE) ?? "{}");
       if (keptByYouTube) delete all[pid];
       else all[pid] = { sort, desc } satisfies SavedSort;
-      localStorage.setItem(SORT_STORE, JSON.stringify(all));
+      setWebPref(SORT_STORE, JSON.stringify(all));
     } catch {
       /* a disabled or full store just means this one sort isn't remembered */
     }

@@ -31,7 +31,7 @@
     if (next === undefined) return;
     size.value = next;
     try {
-      localStorage.setItem(SIZE_KEY, String(next));
+      setWebPref(SIZE_KEY, String(next));
     } catch {
       // Private storage: the size still applies for this session.
     }
@@ -59,7 +59,7 @@
   export function toggle(pref: Pref) {
     prefs[pref] = !prefs[pref];
     try {
-      localStorage.setItem(KEYS[pref], prefs[pref] ? "1" : "0");
+      setWebPref(KEYS[pref], prefs[pref] ? "1" : "0");
     } catch {
       // Private storage: the toggle still works for this session.
     }
@@ -67,6 +67,7 @@
 </script>
 
 <script lang="ts">
+  import { setWebPref } from "$lib/webprefs";
   import { MediaQuery } from "svelte/reactivity";
   import { HugeiconsIcon } from "@hugeicons/svelte";
   import {
@@ -139,6 +140,11 @@
     lyrics?.synced ? turns(lyrics.lines, lyrics.singers) : null,
   );
   const enhanced = $derived(appearance.enhancedLyrics);
+  /** The whole line lights up as it is sung: the word markup stays, so the background vocals,
+   *  the duet sides and the wrapping are drawn as they always are, but no word is painted and
+   *  nothing lights letter by letter. The words take the line's own colour, which is the full
+   *  foreground while it is the one being sung. */
+  const wholeLine = $derived(appearance.lyricsWholeLine);
   const animateSynced = $derived(enhanced && appearance.enhancedLyricsLineSync);
   const reducedMotion = new MediaQuery("prefers-reduced-motion: reduce");
   // Nothing to resize on an instrumental or a song with no lyrics at all.
@@ -611,6 +617,10 @@
       {#each lyrics.lines as line, i (i)}
         {@const isActive = i === activeIndex || i === lingering}
         {@const isPast = i < activeIndex}
+        <!-- With whole-line lyrics nothing is painted word by word: the words keep this
+             markup, so the runs, the duet side and the wrapping stay as they are, but no
+             sweep and no held-note glow is drawn and they take the line's own colour. -->
+        {@const lit = isActive && !wholeLine}
         <!-- A held note's halo stays a line longer than the sweep, so the note it ends a
 				     line on lets go of its glow after the next line has started. -->
         {@const halo = isActive || i === activeIndex - 1}
@@ -666,14 +676,14 @@
                 <span
                   class="block py-[0.1em] text-[0.72em] font-semibold opacity-65"
                 >
-                  {@render sweep(run.words, isActive, halo, v.far)}
+                  {@render sweep(run.words, lit, halo, v.far)}
                 </span>
               {:else}
-                {@render sweep(run.words, isActive, halo, v.far)}
+                {@render sweep(run.words, lit, halo, v.far)}
               {/if}
             {/each}
           {:else if words.length > 0}
-            {@render sweep(words, isActive, halo, v?.far)}
+            {@render sweep(words, lit, halo, v?.far)}
           {:else if line.text}
             <span>{line.text}</span>
           {:else}
@@ -696,7 +706,7 @@
               class="mt-0.5 block text-[length:max(0.62em,11px)] font-semibold"
             >
               {#if romWords.length > 0}
-                {@render sweep(romWords, isActive, halo, v?.far)}
+                {@render sweep(romWords, lit, halo, v?.far)}
               {:else}
                 {line.romanized}
               {/if}
@@ -899,7 +909,8 @@
      change of line restyles words instead of rebuilding them. Off the active line its colour and
      dimming come from the line; on it the sweep paints it, and a held note lights, crests and
      glows letter by letter (`lyricmotion.ts`). Enhanced lyrics draw their own style and motion
-     per frame instead. -->
+     per frame instead. With whole-line lyrics the markup is the same but nothing is painted: no
+     sweep, no held-note glow, and the words take the line's own colour. -->
 {#snippet sweep(
   words: api.LyricWord[],
   active: boolean,
@@ -918,10 +929,10 @@
 			     is impossible, so a line only ever wraps between words. -->
       <span class="inline-flex items-baseline whitespace-nowrap {gap}">
         {#each group as word, wIdx (wIdx)}
-          {@const held = enhanced ? null : letters(word)}
+          {@const held = enhanced || wholeLine ? null : letters(word)}
           {#if held}
             <span class="relative isolate inline-block whitespace-nowrap">
-              {#if halo}{@render glow(
+              {#if halo && !wholeLine}{@render glow(
                   held,
                   word,
                   posMs,

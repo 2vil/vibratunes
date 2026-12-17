@@ -22,6 +22,7 @@
     Alert02Icon,
     LinkSquare02Icon,
     Download04Icon,
+    Upload04Icon,
     ComputerPhoneSyncIcon,
     Search01Icon,
     ArrowRight01Icon,
@@ -68,6 +69,7 @@
     tunnelOn,
   } from "$lib/tunnel.svelte";
   import { win } from "$lib/win.svelte";
+  import { appearance, setAppearance } from "$lib/theme.svelte";
   import { lt } from "$lib/lt.svelte";
   import AppearanceSettings from "$lib/components/AppearanceSettings.svelte";
   import Changelog from "$lib/components/Changelog.svelte";
@@ -109,6 +111,7 @@
   import LyricsDraftsDialog from "$lib/components/LyricsDraftsDialog.svelte";
   import { listDrafts } from "$lib/lyricsedit";
   import EnhancedLyricsSettings from "$lib/components/EnhancedLyricsSettings.svelte";
+  import AutomaticBackupSettings from "$lib/components/AutomaticBackupSettings.svelte";
   import LanguagePicker from "$lib/components/LanguagePicker.svelte";
 
   type TabId = SettingsTab;
@@ -1516,6 +1519,12 @@
                       control: preferWordsSwitch,
                       tall: true,
                     })}
+                    {@render row({
+                      title: t("settings.playback.lyrics_whole_line"),
+                      desc: t("settings.playback.lyrics_whole_line_hint"),
+                      control: wholeLineSwitch,
+                      tall: true,
+                    })}
                   </div>
                 </section>
                 <section class={GROUP} id="settings-karaoke">
@@ -1711,6 +1720,19 @@
                         tall: true,
                       })}
                     {/each}
+                    {@render row({
+                      title: t("settings.data.backup_export"),
+                      desc: t("settings.data.backup_export_hint"),
+                      control: backupExportButton,
+                      tall: true,
+                    })}
+                    {@render row({
+                      title: t("settings.data.backup_restore"),
+                      desc: t("settings.data.backup_restore_hint"),
+                      control: backupRestoreButton,
+                      tall: true,
+                    })}
+                    <AutomaticBackupSettings />
                   </div>
                 </section>
               {:else if tab === "downloads"}
@@ -1988,6 +2010,24 @@
     checked={startMinimizedOn}
     onCheckedChange={setStartMinimized}
   />{/snippet}
+{#snippet backupExportButton()}<Button
+    variant="outline"
+    size="xs"
+    class="h-7 gap-1.5 px-2.5"
+    onclick={() => (ui.backupMode = "export")}
+  >
+    <HugeiconsIcon icon={Download04Icon} class="h-3.5 w-3.5" />
+    {t("settings.data.backup_export_action")}
+  </Button>{/snippet}
+{#snippet backupRestoreButton()}<Button
+    variant="outline"
+    size="xs"
+    class="h-7 gap-1.5 px-2.5"
+    onclick={() => (ui.backupMode = "restore")}
+  >
+    <HugeiconsIcon icon={Upload04Icon} class="h-3.5 w-3.5" />
+    {t("settings.data.backup_restore_action")}
+  </Button>{/snippet}
 {#snippet systemTitlebarSwitch()}<Switch
     checked={systemTitlebarOn}
     onCheckedChange={setSystemTitlebar}
@@ -2097,6 +2137,11 @@
 {#snippet preferWordsSwitch()}<Switch
     checked={preferWordsOn}
     onCheckedChange={setPreferWords}
+  />{/snippet}
+{#snippet wholeLineSwitch()}<Switch
+    aria-label={t("settings.playback.lyrics_whole_line")}
+    checked={appearance.lyricsWholeLine}
+    onCheckedChange={(on) => setAppearance({ lyricsWholeLine: on })}
   />{/snippet}
 {#snippet hideVideoSwitch()}<Switch
     checked={hideVideosOn}

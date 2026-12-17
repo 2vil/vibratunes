@@ -145,9 +145,90 @@ cargo tauri build
 
 ## Scrobbling & Discord
 
-- **Last.fm**: Click the Last.fm badge in the title bar to authenticate. Tracks scrobble at the halfway mark or after 4 minutes.
-- **ListenBrainz**: Paste your user token from [listenbrainz.org/settings](https://listenbrainz.org/settings/) under Settings ▸ Scrobbling.
-- **Discord**: Toggle Discord Rich Presence to show your current track, artist, album art, and listening progress.
+Last.fm lives in the title bar, next to the window controls, and ListenBrainz connects from
+Settings ▸ Scrobbling. Both get the same cleaned-up track (the tab's preview shows what each
+play counts as).
+
+- **Last.fm**: click the Last.fm mark, approve Vibratunes in the browser tab that
+  opens, and you're connected for good. Tracks scrobble at the halfway point (or
+  four minutes, whichever comes first), which is Last.fm's own rule. Click again
+  to see the account or disconnect.
+- **ListenBrainz**: open the Scrobbling settings, paste the user token from
+  [listenbrainz.org/settings](https://listenbrainz.org/settings/) and connect.
+  Plays submit as `playing_now` on start and one `single` listen at the same
+  halfway-or-four-minutes point. A new MetaBrainz account has to verify its email first, or
+  ListenBrainz turns every listen away (the Scrobbling tab says so).
+- **Discord**: click the Discord mark to toggle Rich Presence. Green dot means
+  it's live. The card shows the track, artist, album art, and a progress bar, and
+  it disappears when you pause.
+
+Last.fm needs your own API credentials, and they are not in the repo. Get a key at
+[last.fm/api/account/create](https://www.last.fm/api/account/create). Vibratunes looks for the
+pair in three places and takes the first that has both:
+
+1. `LIMUSIC_LASTFM_API_KEY` and `LIMUSIC_LASTFM_API_SECRET` in the environment.
+2. A `lastfm.keys` file in the app's config directory, holding the same two names, one per
+   line. That is `~/.config/com.vibratunes.app/lastfm.keys` on Linux,
+   `~/Library/Application Support/com.vibratunes.app/lastfm.keys` on macOS, and
+   `%APPDATA%\com.vibratunes.app\lastfm.keys` on Windows.
+3. `src-tauri/lastfm.keys` at build time, which is how official release builds carry them.
+
+Building from source? Either write the file in `src-tauri/` before building, and the values
+are compiled in, or skip the rebuild by putting the same file in the config directory
+afterwards. Without any of them everything else still builds and runs, and the Last.fm
+button says where it looked for the file. The values are read at startup, so a file added while
+the app is open is picked up on the next launch. Distribution packages should ship the
+generic binary and let each user supply the file or the variables.
+
+---
+
+## Lyrics
+
+Open the panel with the microphone button in the player bar, next to the queue
+button. It takes the same side of the window as the queue, so opening one closes
+the other.
+
+Nine sources are asked in order: [Limusic Lyrics](https://limusic.app/lyrics/), Unison,
+LyricsPlus, [Lrc.Red](https://lrc.red), [LRCLIB](https://lrclib.net), YouTube Music's own lyrics,
+then Netease, QQ Music and Kugou. Synced lyrics from any of them beat plain
+text from one higher up, and plain text is the fallback when nobody has a
+synced version. Matching is keyed on the track's exact length, because popular
+songs exist as several cuts and the wrong one drifts a few seconds out. Results
+are cached locally, so replaying a track is instant.
+
+The first four have per-word timings, which is what lets a line highlight word
+by word as it's sung. Reorder the sources or switch any of them off in
+**Settings ▸ Playback ▸ Lyrics sources**, and turn on **Prefer word-by-word
+lyrics** there to have word timings win over line timings from a source above.
+To pick another source for one song, click the source name under the lyrics.
+Netease additionally supplies translations, shown under each line where it has
+them.
+
+Note that YouTube Music's lyrics are licensed per region and are missing
+entirely in some countries. Where that's the case, the other sources do all the
+work.
+
+### Limusic Lyrics and the lyric editor
+
+[Limusic Lyrics](https://limusic.app/lyrics/) is the project's own lyrics service, filed by video, so a lyric
+is timed to the exact upload you're playing. It is filled by the people who use
+the app.
+
+To add a song, click the source name under its lyrics and pick **Sync these
+lyrics**, or use **Settings ▸ Contributing ▸ Open the lyric editor**. Start from
+the lyrics another source already found, paste the text (pasted LRC or TTML
+keeps its timings), or open a TTML or LRC file. Then the song plays one line at
+a time, on a loop and slowed down if you like, and you tap a key as each word
+starts. Duets get a singer per line, each singer can be given a name that shows
+above their part, and background vocals can be marked word by word. A preview
+shows the result at full speed before you send it.
+
+No account is needed: your first lyric makes an anonymous one. Link Discord or
+GitHub in **Settings ▸ Contributing** to put your name on your lyrics. Depending
+on the account, a lyric goes live at once or after a reviewer approves it.
+Everyone can vote on a lyric or report it from the source picker, and the
+lyrics credit their authors under the last line. Contributors earn points on
+the [leaderboard](https://limusic.app/lyrics/).
 
 ---
 
