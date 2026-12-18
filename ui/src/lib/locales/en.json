@@ -738,7 +738,9 @@
 			"share_title": "Share with {name}?",
 			"share_message": "Your listening history and recent searches will be shared between this computer and {name} while both apps are open, so stats count both. Only say yes for your own devices. You can change it later in Devices.",
 			"share_not_now": "Not now",
-			"share_yes": "Share"
+			"share_yes": "Share",
+			"share_unanswered": "You haven't answered yet — turn sharing on to exchange history and searches with this device.",
+			"share_both_ways": "Sharing both ways: plays and searches sync while both apps are open."
 		},
 		"sections": {
 			"language": "Language",

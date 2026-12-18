@@ -738,7 +738,9 @@
 			"share_title": "Partager avec {name} ?",
 			"share_message": "Votre historique d'écoute et vos recherches récentes seront partagés entre cet ordinateur et {name} tant que les deux applications seront ouvertes, afin que vos statistiques prennent les deux en compte. N'acceptez que pour vos propres appareils. Vous pourrez modifier ce réglage plus tard dans Appareils.",
 			"share_not_now": "Pas maintenant",
-			"share_yes": "Partager"
+			"share_yes": "Partager",
+			"share_unanswered": "Vous n'avez pas encore répondu — activez le partage pour échanger historique et recherches avec cet appareil.",
+			"share_both_ways": "Partage actif dans les deux sens : écoutes et recherches se synchronisent quand les deux applications sont ouvertes."
 		},
 		"sections": {
 			"language": "Langue",

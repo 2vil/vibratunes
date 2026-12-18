@@ -440,6 +440,17 @@
 										{t('settings.devices.share_off_there', { name: d.name })}
 									</p>
 								{/if}
+								{#if d.share === null}
+									<!-- Unanswered is not refused: say so, or the off switch reads as a
+									     decision already made and history silently never syncs. -->
+									<p class="mt-1 text-xs font-medium text-primary">
+										{t('settings.devices.share_unanswered')}
+									</p>
+								{:else if d.share && d.theyShare === true}
+									<p class="mt-1 text-xs text-muted-foreground">
+										{t('settings.devices.share_both_ways')}
+									</p>
+								{/if}
 							</div>
 							<Switch
 								checked={d.share === true}
