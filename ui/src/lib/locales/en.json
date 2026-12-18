@@ -2306,7 +2306,10 @@
 		"download": "Download",
 		"delete": "Delete downloaded file",
 		"deleted": "Deleted \"{title}\"",
-		"retrying": "Retrying ({attempt}/{max})…"
+		"retrying": "Retrying ({attempt}/{max})…",
+		"pause_all": "Pause downloads",
+		"resume_all": "Resume downloads",
+		"status_paused": "Paused"
 	},
 	"backup": {
 		"export_title": "Export a backup",

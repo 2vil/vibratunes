@@ -358,7 +358,7 @@
         system,
       });
       await api.openExternal(
-        `https://github.com/SimoHypers/limusic/issues/new?${q}`,
+        `https://github.com/2vil/vibratunes/issues/new?${q}`,
       );
     } catch (e) {
       diagError = String(e);

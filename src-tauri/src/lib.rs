@@ -1910,6 +1910,8 @@ pub fn run() {
             commands::get_downloads,
             commands::cancel_download,
             commands::cancel_all_downloads,
+            commands::pause_downloads,
+            commands::resume_downloads,
             commands::clear_completed_downloads,
             commands::get_download_dir,
             commands::set_download_dir,

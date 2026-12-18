@@ -75,6 +75,21 @@ fn retry_backoff(consecutive_failures: u32) -> Duration {
     Duration::from_secs(base + jitter)
 }
 
+/// How one [`DownloadManager::run_download`] call ended normally.
+enum RunEnd {
+    Done,
+    /// Global Pause all stopped the transfer; the `.part` is kept and waiting for resume.
+    Paused,
+}
+
+/// How [`download_part_file`] stopped.
+#[derive(Debug)]
+enum PartOutcome {
+    Completed,
+    Paused,
+    Cancelled,
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum DownloadStatus {
@@ -84,6 +99,9 @@ pub enum DownloadStatus {
     Completed,
     Failed,
     Cancelled,
+    /// Paused by the user (global Pause all). A paused transfer keeps its `.part` and resumes
+    /// from the offset it stopped at when the button is pressed again.
+    Paused,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -121,6 +139,10 @@ pub struct DownloadManager {
     /// smoltcp/WireGuard stack chokes under full parallel chunk load (observed: session death
     /// every couple of minutes with 3-5 streams), while single transfers sail through.
     tunnel_cap: std::sync::atomic::AtomicBool,
+    /// Global Pause all: set by [`Self::pause_downloads`], cleared by [`Self::resume_downloads`].
+    /// Active transfers stop at the next byte window and wait here; queued ones wait before
+    /// starting. Not persisted: a restart starts fresh (the queue itself is in memory anyway).
+    paused: std::sync::atomic::AtomicBool,
     app: AppHandle,
     db: Arc<crate::db::Db>,
     orchestrator: Arc<crate::orchestrator::Orchestrator>,
@@ -144,6 +166,7 @@ impl DownloadManager {
             current_concurrency: std::sync::atomic::AtomicUsize::new(concurrency),
             pending_reductions: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             tunnel_cap: std::sync::atomic::AtomicBool::new(false),
+            paused: std::sync::atomic::AtomicBool::new(false),
             app,
             db,
             orchestrator,
@@ -235,12 +258,72 @@ impl DownloadManager {
                     t.status == DownloadStatus::Queued
                         || t.status == DownloadStatus::Downloading
                         || t.status == DownloadStatus::Tagging
+                        || t.status == DownloadStatus::Paused
                 })
                 .map(|t| t.id.clone())
                 .collect()
         };
         for id in to_cancel {
             self.cancel(&id);
+        }
+    }
+
+    /// Global Pause all: active transfers stop at their next check, keep their `.part` and wait
+    /// until [`Self::resume_downloads`]. Queued tasks are marked paused too so the panel shows one
+    /// state; nothing is lost and the retry budget is untouched.
+    pub fn pause_downloads(&self) {
+        use std::sync::atomic::Ordering;
+        if self.paused.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let mut updated = Vec::new();
+        if let Ok(mut tasks) = self.tasks.lock() {
+            for t in tasks.iter_mut() {
+                if t.status == DownloadStatus::Queued || t.status == DownloadStatus::Downloading {
+                    t.status = DownloadStatus::Paused;
+                    t.attempt = 0;
+                    t.error = None;
+                    updated.push(t.clone());
+                }
+            }
+        }
+        for t in updated {
+            let _ = self.app.emit("download-progress", t);
+        }
+    }
+
+    /// Resume everything paused: tasks go back to Queued and their loops wake on the flag, then
+    /// resume each `.part` from the offset it had reached.
+    pub fn resume_downloads(&self) {
+        use std::sync::atomic::Ordering;
+        if !self.paused.swap(false, Ordering::SeqCst) {
+            return;
+        }
+        let mut updated = Vec::new();
+        if let Ok(mut tasks) = self.tasks.lock() {
+            for t in tasks.iter_mut() {
+                if t.status == DownloadStatus::Paused {
+                    t.status = DownloadStatus::Queued;
+                    t.attempt = 0;
+                    t.error = None;
+                    updated.push(t.clone());
+                }
+            }
+        }
+        for t in updated {
+            let _ = self.app.emit("download-progress", t);
+        }
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.paused.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Block while the user has paused downloads (or until the task is cancelled). Polling is
+    /// cheap here: only the handful of in-flight task loops sit in this wait.
+    async fn wait_while_paused(&self, task_id: &str) {
+        while self.is_paused() && !self.is_cancelled(task_id) {
+            tokio::time::sleep(Duration::from_millis(200)).await;
         }
     }
 
@@ -356,7 +439,8 @@ impl DownloadManager {
                 t.video_id == video_id
                     && (t.status == DownloadStatus::Queued
                         || t.status == DownloadStatus::Downloading
-                        || t.status == DownloadStatus::Tagging)
+                        || t.status == DownloadStatus::Tagging
+                        || t.status == DownloadStatus::Paused)
             }) {
                 return true;
             }
@@ -744,7 +828,7 @@ impl DownloadManager {
             progress: 0.0,
             bytes_downloaded: 0,
             total_bytes: 0,
-            status: DownloadStatus::Queued,
+            status: if self.is_paused() { DownloadStatus::Paused } else { DownloadStatus::Queued },
             error: None,
             file_path: None,
             subfolder: subfolder.clone(),
@@ -758,7 +842,8 @@ impl DownloadManager {
                 t.video_id == video_id
                     && (t.status == DownloadStatus::Queued
                         || t.status == DownloadStatus::Downloading
-                        || t.status == DownloadStatus::Tagging)
+                        || t.status == DownloadStatus::Tagging
+                        || t.status == DownloadStatus::Paused)
             }) {
                 return existing.id.clone();
             }
@@ -798,6 +883,11 @@ impl DownloadManager {
     ) {
         let mut failures_without_progress: u32 = 0;
         loop {
+            // Paused before starting (or woken from a paused transfer): wait until resumed.
+            self.wait_while_paused(&task_id).await;
+            if self.is_cancelled(&task_id) {
+                return;
+            }
             let bytes_before = self.task_bytes_downloaded(&task_id);
             match self
                 .run_download(
@@ -812,7 +902,17 @@ impl DownloadManager {
                 )
                 .await
             {
-                Ok(()) => return,
+                Ok(RunEnd::Done) => return,
+                Ok(RunEnd::Paused) => {
+                    // The transfer stopped mid-way when Pause all was pressed: keep the .part,
+                    // mark the card Paused, and loop back to wait for resume. No retry consumed.
+                    self.update_task(&task_id, |t| {
+                        t.status = DownloadStatus::Paused;
+                        t.attempt = 0;
+                        t.error = None;
+                    });
+                    continue;
+                }
                 Err(DlError::Fatal(m)) => {
                     self.fail_task(&task_id, m);
                     return;
@@ -871,15 +971,15 @@ impl DownloadManager {
         thumbnail: Option<String>,
         is_upload: bool,
         subfolder: Option<String>,
-    ) -> Result<(), DlError> {
+    ) -> Result<RunEnd, DlError> {
         use std::sync::atomic::Ordering;
         let _permit = loop {
             if self.is_cancelled(&task_id) {
-                return Ok(());
+                return Ok(RunEnd::Done);
             }
             let p = match self.semaphore.acquire().await {
                 Ok(p) => p,
-                Err(_) => return Ok(()),
+                Err(_) => return Ok(RunEnd::Done),
             };
             // Honor pending concurrency reductions: if the limit was lowered while permits were
             // in-flight, consume this slot to reduce semaphore capacity, then re-wait for a valid slot.
@@ -903,7 +1003,12 @@ impl DownloadManager {
         };
 
         if self.is_cancelled(&task_id) {
-            return Ok(());
+            return Ok(RunEnd::Done);
+        }
+        if self.is_paused() {
+            // Pause all landed while queued: stop before touching the network, keeping the slot
+            // for nobody; the caller waits for resume.
+            return Ok(RunEnd::Paused);
         }
 
         // Before starting any network download, check if file already exists on disk
@@ -931,7 +1036,7 @@ impl DownloadManager {
                 t.progress = 100.0;
                 t.file_path = Some(file_str);
             });
-            return Ok(());
+            return Ok(RunEnd::Done);
         }
 
         self.update_task(&task_id, |t| {
@@ -1027,6 +1132,7 @@ impl DownloadManager {
             });
         };
         let cancelled = || self.is_cancelled(&task_id);
+        let paused = || self.is_paused();
         let outcome = download_part_file(
             &client,
             &playback_data.stream_url,
@@ -1034,21 +1140,26 @@ impl DownloadManager {
             &part_path,
             &format!("{video_id}:{}", playback_data.itag),
             &cancelled,
+            &paused,
             &on_progress,
         )
         .await;
         match outcome {
-            Ok(Some(_)) => {}
-            Ok(None) => {
+            Ok(PartOutcome::Completed) => {}
+            Ok(PartOutcome::Paused) => {
+                // Keep the .part and its bytes: resume picks up from where this stopped.
+                return Ok(RunEnd::Paused);
+            }
+            Ok(PartOutcome::Cancelled) => {
                 let _ = tokio::fs::remove_file(&part_path).await;
-                return Ok(());
+                return Ok(RunEnd::Done);
             }
             Err(e) => return Err(e),
         }
 
         if self.is_cancelled(&task_id) {
             let _ = tokio::fs::remove_file(&part_path).await;
-            return Ok(());
+            return Ok(RunEnd::Done);
         }
 
         // Rename part to final path
@@ -1059,7 +1170,7 @@ impl DownloadManager {
 
         if self.is_cancelled(&task_id) {
             let _ = tokio::fs::remove_file(&final_path).await;
-            return Ok(());
+            return Ok(RunEnd::Done);
         }
 
         // 4. Tagging
@@ -1138,7 +1249,7 @@ impl DownloadManager {
 
         if self.is_cancelled(&task_id) {
             let _ = tokio::fs::remove_file(&final_path).await;
-            return Ok(());
+            return Ok(RunEnd::Done);
         }
 
         let final_path_clone = final_path.clone();
@@ -1168,7 +1279,7 @@ impl DownloadManager {
 
         if self.is_cancelled(&task_id) {
             let _ = tokio::fs::remove_file(&final_path).await;
-            return Ok(());
+            return Ok(RunEnd::Done);
         }
 
         let final_path_str = final_path.to_string_lossy().to_string();
@@ -1192,7 +1303,7 @@ impl DownloadManager {
             t.progress = 100.0;
             t.file_path = Some(final_path_str);
         });
-        Ok(())
+        Ok(RunEnd::Done)
     }
 
     fn is_cancelled(&self, task_id: &str) -> bool {
@@ -1243,8 +1354,9 @@ async fn download_part_file(
     part_path: &Path,
     resume_key: &str,
     is_cancelled: &(dyn Fn() -> bool + Send + Sync),
+    is_paused: &(dyn Fn() -> bool + Send + Sync),
     on_progress: &(dyn Fn(u64, u64) + Send + Sync),
-) -> Result<Option<u64>, DlError> {
+) -> Result<PartOutcome, DlError> {
     use tokio::io::AsyncWriteExt as _;
 
     let meta_path = PathBuf::from(format!("{}.meta", part_path.to_string_lossy()));
@@ -1282,7 +1394,14 @@ async fn download_part_file(
 
     loop {
         if is_cancelled() {
-            return Ok(None);
+            return Ok(PartOutcome::Cancelled);
+        }
+        if total_bytes > 0 && pos >= total_bytes {
+            break;
+        }
+        if is_paused() {
+            let _ = file.flush().await;
+            return Ok(PartOutcome::Paused);
         }
 
         let last = if total_bytes > 0 {
@@ -1298,7 +1417,11 @@ async fn download_part_file(
         let mut chunk_retries: u32 = 0;
         let chunk_bytes: u64 = loop {
             if is_cancelled() {
-                return Ok(None);
+                return Ok(PartOutcome::Cancelled);
+            }
+            if is_paused() {
+                let _ = file.flush().await;
+                return Ok(PartOutcome::Paused);
             }
             if chunk_retries > 0 {
                 let wait = Duration::from_secs(5 * u64::from(chunk_retries));
@@ -1309,7 +1432,11 @@ async fn download_part_file(
                 );
                 tokio::time::sleep(wait).await;
                 if is_cancelled() {
-                    return Ok(None);
+                    return Ok(PartOutcome::Cancelled);
+                }
+                if is_paused() {
+                    let _ = file.flush().await;
+                    return Ok(PartOutcome::Paused);
                 }
                 // Truncate back to `pos` only when the file is longer (bytes of the failed
                 // attempt past what `pos` counted must not leak into the stream). When the
@@ -1348,7 +1475,24 @@ async fn download_part_file(
                 {
                     r
                 }
-                Ok(r) => return Err(classify_http(r.status())),
+                Ok(r) => {
+                    // A paused-and-resumed file may already hold every byte (pause landed right
+                    // at the end): the next Range is past EOF and servers answer 416 rather than
+                    // an empty 206. If Content-Range says the file ends at or before `pos`, the
+                    // part is complete - failing the task on it would be a false failure.
+                    if r.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && pos > 0 {
+                        let total = r
+                            .headers()
+                            .get(reqwest::header::CONTENT_RANGE)
+                            .and_then(|v| v.to_str().ok())
+                            .and_then(|s| s.rsplit('/').next())
+                            .and_then(|t| t.trim().parse::<u64>().ok());
+                        if total.is_some_and(|t| pos >= t) {
+                            return Ok(PartOutcome::Completed);
+                        }
+                    }
+                    return Err(classify_http(r.status()));
+                }
                 Err(e) => {
                     chunk_retries += 1;
                     if chunk_retries > CHUNK_RETRIES {
@@ -1416,29 +1560,39 @@ async fn download_part_file(
             let mut stream = resp.bytes_stream();
             let mut streamed: u64 = 0;
             let mut stream_err: Option<String> = None;
+            let mut last_byte = std::time::Instant::now();
             loop {
                 if is_cancelled() {
-                    return Ok(None);
+                    return Ok(PartOutcome::Cancelled);
+                }
+                // Pausing mid-stream: stop at the next window (max 250 ms), flush what was
+                // written and let resume pick up at `pos`. A file that already holds every
+                // byte is finished instead - pausing at the very end must not turn into a
+                // resume past EOF (416).
+                if is_paused() && !(total_bytes > 0 && pos >= total_bytes) {
+                    let _ = file.flush().await;
+                    return Ok(PartOutcome::Paused);
                 }
                 // Stall watchdog: no byte for STALL_TIMEOUT_SECS means the tunnel blackholed
-                // the flow - retry the chunk from the current offset instead of hanging.
-                let item = match tokio::time::timeout(
-                    Duration::from_secs(STALL_TIMEOUT_SECS),
-                    stream.next(),
-                )
-                .await
-                {
+                // the flow - retry the chunk from the current offset instead of hanging. The
+                // wait is sliced so Pause all is noticed within a quarter second.
+                if last_byte.elapsed() >= Duration::from_secs(STALL_TIMEOUT_SECS) {
+                    stream_err = Some(format!(
+                        "Stream read error: timed out after {STALL_TIMEOUT_SECS}s without data"
+                    ));
+                    break;
+                }
+                let slice = Duration::from_secs(STALL_TIMEOUT_SECS)
+                    .saturating_sub(last_byte.elapsed())
+                    .min(Duration::from_millis(250));
+                let item = match tokio::time::timeout(slice, stream.next()).await {
                     Ok(item) => item,
-                    Err(_) => {
-                        stream_err = Some(format!(
-                            "Stream read error: timed out after {STALL_TIMEOUT_SECS}s without data"
-                        ));
-                        break;
-                    }
+                    Err(_) => continue,
                 };
                 let Some(item) = item else { break };
                 match item {
                     Ok(bytes) => {
+                        last_byte = std::time::Instant::now();
                         let len = bytes.len() as u64;
                         if let Err(e) = file.write_all(&bytes).await {
                             return Err(DlError::fatal(format!("File write error: {e}")));
@@ -1476,7 +1630,7 @@ async fn download_part_file(
     }
 
     file.flush().await.map_err(|e| DlError::fatal(format!("File flush error: {e}")))?;
-    Ok(Some(total_bytes))
+    Ok(PartOutcome::Completed)
 }
 
 fn is_m4a_itag(itag: i64) -> bool {
@@ -1806,12 +1960,22 @@ mod tests {
         let headers = std::collections::HashMap::new();
         let url = format!("http://{addr}/file");
         let never = || false;
+        let not_paused = || false;
         let noop = |_pos: u64, _total: u64| {};
 
         // First call: drop at 4000, chunk retry hits the 403 - classified retryable, and the
         // 4000 bytes on disk must survive for the caller's next attempt.
-        let first =
-            download_part_file(&client, &url, &headers, &part, "vid:251", &never, &noop).await;
+        let first = download_part_file(
+            &client,
+            &url,
+            &headers,
+            &part,
+            "vid:251",
+            &never,
+            &not_paused,
+            &noop,
+        )
+        .await;
         assert!(
             matches!(&first, Err(DlError::Retryable(m)) if m.contains("403")),
             "first={first:?}"
@@ -1819,11 +1983,126 @@ mod tests {
         assert_eq!(tokio::fs::metadata(&part).await.unwrap().len(), 4000);
 
         // Second call (the retry): resumes at 4000 with a fresh request and completes.
-        let second =
-            download_part_file(&client, &url, &headers, &part, "vid:251", &never, &noop).await;
-        assert!(matches!(second, Ok(Some(10_000))), "second={second:?}");
+        let second = download_part_file(
+            &client,
+            &url,
+            &headers,
+            &part,
+            "vid:251",
+            &never,
+            &not_paused,
+            &noop,
+        )
+        .await;
+        assert!(matches!(second, Ok(PartOutcome::Completed)), "second={second:?}");
         assert_eq!(tokio::fs::read(&part).await.unwrap(), data);
         assert_eq!(*ranges.lock().unwrap(), vec![0, 4000, 4000]);
+
+        server.abort();
+        let _ = tokio::fs::remove_dir_all(&dir).await;
+    }
+
+    /// Pause all mid-transfer: the part file keeps what was written, the call returns Paused,
+    /// and the next call resumes from that offset to completion (same file, byte-identical).
+    #[tokio::test]
+    async fn pause_stops_mid_transfer_and_resume_continues_from_offset() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+        let data: Vec<u8> = (0..10_000u32).map(|i| (i % 251) as u8).collect();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let ranges = Arc::new(Mutex::new(Vec::<u64>::new()));
+        let server_data = data.clone();
+        let server_ranges = ranges.clone();
+        let server = tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { break };
+                let mut buf = vec![0u8; 4096];
+                let mut req = String::new();
+                loop {
+                    let n = sock.read(&mut buf).await.unwrap_or(0);
+                    if n == 0 {
+                        break;
+                    }
+                    req.push_str(&String::from_utf8_lossy(&buf[..n]));
+                    if req.contains("\r\n\r\n") {
+                        break;
+                    }
+                }
+                let start: u64 = req
+                    .lines()
+                    .find_map(|l| {
+                        let l = l.to_ascii_lowercase();
+                        l.strip_prefix("range: bytes=")?.split('-').next()?.trim().parse().ok()
+                    })
+                    .unwrap_or(0);
+                server_ranges.lock().unwrap().push(start);
+                let head = format!(
+                    "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {}-{}/{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    start,
+                    server_data.len() - 1,
+                    server_data.len(),
+                    server_data.len() as u64 - start
+                );
+                let _ = sock.write_all(head.as_bytes()).await;
+                // Dribble the body in small slices so a progress callback can flip the pause
+                // flag while bytes are still arriving.
+                for slice in server_data[start as usize..].chunks(500) {
+                    if sock.write_all(slice).await.is_err() {
+                        break;
+                    }
+                    let _ = sock.flush().await;
+                    tokio::time::sleep(Duration::from_millis(15)).await;
+                }
+                let _ = sock.shutdown().await;
+            }
+        });
+
+        let dir = std::env::temp_dir().join(format!("vibratunes-dl-pause-{}", std::process::id()));
+        tokio::fs::create_dir_all(&dir).await.unwrap();
+        let part = dir.join("paused.opus.part");
+        let client = reqwest::Client::new();
+        let headers = std::collections::HashMap::new();
+        let url = format!("http://{addr}/file");
+
+        let paused = Arc::new(AtomicBool::new(false));
+        let paused_flag = paused.clone();
+        let is_paused = move || paused_flag.load(Ordering::SeqCst);
+        let never = || false;
+        let trigger = paused.clone();
+        let on_progress = move |pos: u64, _total: u64| {
+            if pos >= 4000 {
+                trigger.store(true, Ordering::SeqCst);
+            }
+        };
+
+        let first = download_part_file(
+            &client,
+            &url,
+            &headers,
+            &part,
+            "vid:251",
+            &never,
+            &is_paused,
+            &on_progress,
+        )
+        .await;
+        assert!(matches!(first, Ok(PartOutcome::Paused)), "first={first:?}");
+        let held = tokio::fs::metadata(&part).await.unwrap().len();
+        assert!((4000..10_000).contains(&held), "paused mid-file, held={held}");
+        assert_eq!(*ranges.lock().unwrap(), vec![0]);
+
+        // Resume: same file continues at `held`, not 0.
+        paused.store(false, Ordering::SeqCst);
+        let noop = |_pos: u64, _total: u64| {};
+        let second = download_part_file(
+            &client, &url, &headers, &part, "vid:251", &never, &is_paused, &noop,
+        )
+        .await;
+        assert!(matches!(second, Ok(PartOutcome::Completed)), "second={second:?}");
+        assert_eq!(tokio::fs::read(&part).await.unwrap(), data);
+        assert_eq!(*ranges.lock().unwrap(), vec![0, held]);
 
         server.abort();
         let _ = tokio::fs::remove_dir_all(&dir).await;

@@ -1956,7 +1956,8 @@ export type DownloadStatus =
 	| 'tagging'
 	| 'completed'
 	| 'failed'
-	| 'cancelled';
+	| 'cancelled'
+	| 'paused';
 
 export interface DownloadTask {
 	id: string;
@@ -1986,6 +1987,8 @@ export const downloadAlbum = (albumId: string, title?: string) =>
 export const getDownloads = () => invoke<DownloadTask[]>('get_downloads');
 export const cancelDownload = (id: string) => invoke<void>('cancel_download', { id });
 export const cancelAllDownloads = () => invoke<void>('cancel_all_downloads');
+export const pauseDownloads = () => invoke<void>('pause_downloads');
+export const resumeDownloads = () => invoke<void>('resume_downloads');
 export const clearCompletedDownloads = () => invoke<void>('clear_completed_downloads');
 export const getDownloadDir = () => invoke<string>('get_download_dir');
 export const setDownloadDir = (dir: string) => invoke<void>('set_download_dir', { dir });

@@ -12,8 +12,15 @@ export const downloadQueue = $state({
 	get activeCount() {
 		return this.tasks.filter(
 			(task) =>
-				task.status === 'downloading' || task.status === 'queued' || task.status === 'tagging'
+				task.status === 'downloading' ||
+				task.status === 'queued' ||
+				task.status === 'tagging' ||
+				task.status === 'paused'
 		).length;
+	},
+	/** Pause all is a global toggle: any card marked paused means the whole queue is paused. */
+	get paused() {
+		return this.tasks.some((task) => task.status === 'paused');
 	}
 });
 
@@ -30,7 +37,10 @@ export function isDownloading(videoId: string | undefined | null): boolean {
 	return downloadQueue.tasks.some(
 		(task) =>
 			task.video_id === videoId &&
-			(task.status === 'downloading' || task.status === 'queued' || task.status === 'tagging')
+			(task.status === 'downloading' ||
+				task.status === 'queued' ||
+				task.status === 'tagging' ||
+				task.status === 'paused')
 	);
 }
 
@@ -236,9 +246,30 @@ export async function cancelAll() {
 	try {
 		downloadQueue.tasks = downloadQueue.tasks.filter(
 			(t) =>
-				t.status !== 'downloading' && t.status !== 'queued' && t.status !== 'tagging'
+				t.status !== 'downloading' &&
+				t.status !== 'queued' &&
+				t.status !== 'tagging' &&
+				t.status !== 'paused'
 		);
 		await api.cancelAllDownloads();
+	} catch (e) {
+		console.error(e);
+	}
+}
+
+/** Pause the whole queue: transfers stop at their next byte window and keep their partial file. */
+export async function pauseAll() {
+	try {
+		await api.pauseDownloads();
+	} catch (e) {
+		console.error(e);
+	}
+}
+
+/** Resume the paused queue: each transfer continues from the offset it stopped at. */
+export async function resumeAll() {
+	try {
+		await api.resumeDownloads();
 	} catch (e) {
 		console.error(e);
 	}

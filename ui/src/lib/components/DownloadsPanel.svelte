@@ -9,6 +9,8 @@
 		Alert02Icon,
 		MusicNote01Icon,
 		Loading03Icon,
+		PauseIcon,
+		PlayIcon,
 		RefreshIcon,
 		StopCircleIcon
 	} from '@hugeicons/core-free-icons';
@@ -16,6 +18,8 @@
 		downloadQueue,
 		cancelTask,
 		cancelAll,
+		pauseAll,
+		resumeAll,
 		clearCompleted,
 		rescanDownloads,
 		retryTask,
@@ -117,6 +121,17 @@
 				</button>
 				{#if downloadQueue.activeCount > 0}
 					<button
+						class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent/10 hover:text-foreground"
+						onclick={() => void (downloadQueue.paused ? resumeAll() : pauseAll())}
+						title={downloadQueue.paused ? t('download.resume_all') : t('download.pause_all')}
+						aria-label={downloadQueue.paused ? t('download.resume_all') : t('download.pause_all')}
+					>
+						<HugeiconsIcon
+							icon={downloadQueue.paused ? PlayIcon : PauseIcon}
+							class="h-4 w-4"
+						/>
+					</button>
+					<button
 						class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/20 hover:text-destructive"
 						onclick={cancelAll}
 						title={t('download.cancel_all')}
@@ -202,7 +217,7 @@
 									>
 										<HugeiconsIcon icon={Cancel01Icon} class="h-3.5 w-3.5" />
 									</button>
-							{:else if task.status === 'downloading' || task.status === 'queued'}
+							{:else if task.status === 'downloading' || task.status === 'queued' || task.status === 'paused'}
 									<button
 										class="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 										onclick={() => cancelTask(task.id)}
@@ -238,6 +253,19 @@
 									</div>
 								</div>
 							{/if}
+						{:else if task.status === 'paused'}
+							<div class="space-y-1">
+								<div class="h-1.5 w-full overflow-hidden rounded-full bg-border/40">
+									<div
+										class="h-full bg-primary/50 transition-all duration-200"
+										style="width: {Math.max(5, Math.min(100, task.progress))}%"
+									></div>
+								</div>
+								<div class="flex justify-between text-[10px] text-muted-foreground">
+									<span>{t('download.status_paused')}</span>
+									<span>{Math.round(task.progress)}%</span>
+								</div>
+							</div>
 						{:else if task.status === 'tagging'}
 							<div class="flex items-center gap-1.5 text-xs text-amber-500">
 								<span class="h-1.5 w-1.5 animate-ping rounded-full bg-amber-500"></span>

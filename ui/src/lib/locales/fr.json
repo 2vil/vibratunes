@@ -2306,7 +2306,10 @@
 		"download": "Télécharger",
 		"delete": "Supprimer le fichier téléchargé",
 		"deleted": "« {title} » supprimé",
-		"retrying": "Nouvel essai ({attempt}/{max})…"
+		"retrying": "Nouvel essai ({attempt}/{max})…",
+		"pause_all": "Mettre les téléchargements en pause",
+		"resume_all": "Reprendre les téléchargements",
+		"status_paused": "En pause"
 	},
 	"backup": {
 		"export_title": "Exporter une sauvegarde",
