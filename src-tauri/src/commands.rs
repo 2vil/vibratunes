@@ -570,6 +570,9 @@ pub async fn set_setting(
     // remounts the route afterwards, so what is already on screen follows without a restart.
     if key == "locale" {
         state.it.set_locale(&value);
+        // The catalogue follows the UI language too (fr → FR), matching Android's content
+        // country: tracks region-locked in the US resolve, and feeds come from that region.
+        state.it.set_content_country(crate::state::country_for_locale(&value));
     }
     // Applies to what's fetched from here on: the live queue keeps whatever is already in it.
     if key == "hide_videos" {

@@ -408,6 +408,18 @@ impl InnerTube {
         self.session.write().unwrap().locale.hl = hl.to_owned();
     }
 
+    /// Which catalogue country YouTube serves (`gl`). Unlike `hl` this picks the feed and the
+    /// stream set, so a region-locked track resolves where it is licensed (desktop pinned US
+    /// before, which made FR catalogue tracks fail as UNPLAYABLE while Android, on gl=FR,
+    /// downloaded them fine).
+    pub fn set_content_country(&self, gl: &str) {
+        if gl.len() != 2 || !gl.chars().all(|c| c.is_ascii_alphabetic()) {
+            tracing::warn!(gl, "ignoring an unusable content country");
+            return;
+        }
+        self.session.write().unwrap().locale.gl = gl.to_ascii_uppercase();
+    }
+
     /// Build the request `context` for a client from the current session. Crate-internal - the
     /// endpoints facade calls it. Reads and drops the lock synchronously (no `.await` inside).
     pub(crate) fn context_for(&self, client: &YouTubeClient) -> crate::models::context::Context {

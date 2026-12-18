@@ -1260,6 +1260,7 @@ pub fn run() {
             // webview could tell us; the SPA writes it whenever it changes (`set_setting`).
             if let Some(hl) = db.get_setting("locale") {
                 it.set_locale(&hl);
+                it.set_content_country(crate::state::country_for_locale(&hl));
             }
             it.set_hide_videos(db.get_setting("hide_videos").as_deref() == Some("true"));
             // Read while `db` is still ours; the window is decorated further down, once the rest of

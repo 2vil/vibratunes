@@ -7372,6 +7372,43 @@ fn cache_horizon(now: i64, duration_secs: i64) -> i64 {
 }
 
 /// Parse a `"m:ss"` / `"h:mm:ss"` duration string to ms (0 if absent/unparseable).
+/// Which YouTube catalogue a UI language expects, as the two-letter `gl` country. Matches the
+/// Android app's content-country setting so the same UI language gets the same region's streams.
+pub fn country_for_locale(locale: &str) -> &'static str {
+    let l = locale.to_ascii_lowercase();
+    if l.starts_with("pt-br") || l.starts_with("pt_br") {
+        return "BR";
+    }
+    if l.starts_with("zh-hant") || l.starts_with("zh_hant") || l == "zh-tw" {
+        return "TW";
+    }
+    match l.split(['-', '_']).next().unwrap_or("") {
+        "bg" => "BG",
+        "cs" => "CZ",
+        "de" => "DE",
+        "es" => "ES",
+        "et" => "EE",
+        "fr" => "FR",
+        "hu" => "HU",
+        "id" => "ID",
+        "it" => "IT",
+        "ja" => "JP",
+        "ko" => "KR",
+        "ml" | "ta" => "IN",
+        "pl" => "PL",
+        "pt" => "PT",
+        "ro" => "RO",
+        "ru" => "RU",
+        "sq" => "AL",
+        "th" => "TH",
+        "tr" => "TR",
+        "uk" => "UA",
+        "vi" => "VN",
+        "zh" => "CN",
+        _ => "US",
+    }
+}
+
 pub(crate) fn parse_duration_ms(s: Option<&str>) -> i64 {
     let Some(s) = s else { return 0 };
     let parts: Vec<i64> = s.split(':').filter_map(|p| p.trim().parse().ok()).collect();
