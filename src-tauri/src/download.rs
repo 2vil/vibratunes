@@ -1248,8 +1248,14 @@ async fn download_part_file(
     use tokio::io::AsyncWriteExt as _;
 
     let meta_path = PathBuf::from(format!("{}.meta", part_path.to_string_lossy()));
+    // read+write+append, not append alone: on Windows an append-only handle gets
+    // FILE_APPEND_DATA without GENERIC_WRITE and refuses set_len (Access denied) when a chunk
+    // retry needs to truncate. Write access makes the truncate legal there; elsewhere it is
+    // the usual O_RDWR|O_APPEND.
     let mut file = tokio::fs::OpenOptions::new()
         .create(true)
+        .read(true)
+        .write(true)
         .append(true)
         .open(part_path)
         .await
@@ -1305,13 +1311,20 @@ async fn download_part_file(
                 if is_cancelled() {
                     return Ok(None);
                 }
-                file.set_len(pos)
-                    .await
-                    .map_err(|e| DlError::fatal(format!("File truncate error: {e}")))?;
-                use tokio::io::AsyncSeekExt as _;
-                file.seek(std::io::SeekFrom::Start(pos))
-                    .await
-                    .map_err(|e| DlError::fatal(format!("File seek error: {e}")))?;
+                // Truncate back to `pos` only when the file is longer (bytes of the failed
+                // attempt past what `pos` counted must not leak into the stream). When the
+                // lengths already match - the common drop case, every written byte counted -
+                // skip it: a needless truncate is one more syscall to refuse on Windows.
+                let cur_len = file.metadata().await.map(|m| m.len()).unwrap_or(pos);
+                if cur_len != pos {
+                    file.set_len(pos)
+                        .await
+                        .map_err(|e| DlError::fatal(format!("File truncate error: {e}")))?;
+                    use tokio::io::AsyncSeekExt as _;
+                    file.seek(std::io::SeekFrom::Start(pos))
+                        .await
+                        .map_err(|e| DlError::fatal(format!("File seek error: {e}")))?;
+                }
             }
 
             let mut req = client
