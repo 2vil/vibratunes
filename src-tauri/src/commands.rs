@@ -296,7 +296,7 @@ pub async fn get_queue(state: St<'_>) -> Result<serde_json::Value, String> {
 /// `visitor_data`) and internal blobs (`queue_json`, `queue_index`, `queue_position`) never cross
 /// into the webview: they'd otherwise ship the login credential to the renderer on every open, and
 /// the webview can't overwrite them either.
-pub(crate) const UI_SETTINGS: [&str; 36] = [
+pub(crate) const UI_SETTINGS: [&str; 37] = [
     "volume",
     "proxy",
     "quality",
@@ -333,6 +333,7 @@ pub(crate) const UI_SETTINGS: [&str; 36] = [
     "crossfade",
     "crossfade_secs",
     "locale",
+    "mirror_downloads",
 ];
 
 /// Resolve the music video for `video_id` and hand back a `limusicvideo://` URL the player view
@@ -507,6 +508,10 @@ pub async fn set_setting(
         res.map_err(|e| format!("autostart: {e}"))?;
     }
     state.db.set_setting(&key, &value);
+    // Mirror downloads: hello linked devices so pending download events are exchanged both ways.
+    if key == "mirror_downloads" {
+        state.link.sync_downloads_changed();
+    }
     // A music video track already playing gets its picture now rather than from the next track.
     if key == "music_videos" && value == "true" {
         state.inner().attach_current_video().await;
@@ -4320,6 +4325,7 @@ pub async fn download_track(
     if state.downloads.is_queued_or_downloaded(&song.video_id) {
         return Ok(song.video_id);
     }
+    let mirrored = song.clone();
     let id = state.downloads.queue_song(
         song.video_id,
         song.title,
@@ -4329,6 +4335,7 @@ pub async fn download_track(
         song.is_upload,
         subfolder,
     );
+    state.link.sync_downloads(std::slice::from_ref(&mirrored));
     Ok(id)
 }
 
@@ -4342,10 +4349,12 @@ pub async fn download_playlist(
         let page = local_playlist_page(&state, &playlist_id)?;
         let subfolder = title.or(page.title);
         let count = page.items.len();
+        let mut mirrored = Vec::new();
         for t in page.items {
             if !crate::local::is_local_song(&t.video_id)
                 && !state.downloads.is_queued_or_downloaded(&t.video_id)
             {
+                let keep = t.clone();
                 state.downloads.queue_song(
                     t.video_id,
                     t.title,
@@ -4355,8 +4364,10 @@ pub async fn download_playlist(
                     t.is_upload,
                     subfolder.clone(),
                 );
+                mirrored.push(keep);
             }
         }
+        state.link.sync_downloads(&mirrored);
         return Ok(count);
     }
 
@@ -4379,8 +4390,10 @@ pub async fn download_playlist(
     }
 
     let count = items.len();
+    let mut mirrored = Vec::new();
     for t in items {
         if !state.downloads.is_queued_or_downloaded(&t.video_id) {
+            let keep = t.clone();
             state.downloads.queue_song(
                 t.video_id,
                 t.title,
@@ -4390,8 +4403,10 @@ pub async fn download_playlist(
                 t.is_upload,
                 subfolder.clone(),
             );
+            mirrored.push(keep);
         }
     }
+    state.link.sync_downloads(&mirrored);
     Ok(count)
 }
 
@@ -4405,8 +4420,10 @@ pub async fn download_album(
     let album = state.it.album(client, &album_id).await.map_err(|e| e.to_string())?;
     let subfolder = title.or(album.title);
     let count = album.items.len();
+    let mut mirrored = Vec::new();
     for t in album.items {
         if !state.downloads.is_queued_or_downloaded(&t.video_id) {
+            let keep = t.clone();
             state.downloads.queue_song(
                 t.video_id,
                 t.title,
@@ -4416,8 +4433,10 @@ pub async fn download_album(
                 t.is_upload,
                 subfolder.clone(),
             );
+            mirrored.push(keep);
         }
     }
+    state.link.sync_downloads(&mirrored);
     Ok(count)
 }
 

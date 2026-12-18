@@ -692,6 +692,7 @@
   // Off by default: shuffle keeps what was added with Add to queue behind the playlist (#369).
   const shuffleWholeOn = $derived(settings.shuffle_whole_queue === "true");
   const updateBannerOn = $derived(settings.update_banner !== "false");
+  const mirrorDownloadsOn = $derived(settings.mirror_downloads === "true");
   const betaOn = $derived(settings.update_channel === "beta");
   const trayOn = $derived(settings.close_to_tray !== "false");
   const trackNotificationsOn = $derived(
@@ -922,6 +923,11 @@
   async function setUpdateBanner(on: boolean) {
     settings.update_banner = on ? "true" : "false";
     await api.setSetting("update_banner", settings.update_banner);
+  }
+
+  async function setMirrorDownloads(on: boolean) {
+    settings.mirror_downloads = on ? "true" : "false";
+    await api.setSetting("mirror_downloads", settings.mirror_downloads);
   }
 
   async function setBeta(on: boolean) {
@@ -1762,6 +1768,18 @@
                 </section>
                 <section class={GROUP}>
                   <h3 class={LABEL}>
+                    {t("download.mirror_downloads")}
+                  </h3>
+                  <div class={CARD}>
+                    {@render row({
+                      title: t("download.mirror_downloads"),
+                      desc: t("download.mirror_downloads_hint"),
+                      control: mirrorDownloadsSwitch,
+                    })}
+                  </div>
+                </section>
+                <section class={GROUP}>
+                  <h3 class={LABEL}>
                     {t("settings.sections.storage")}
                   </h3>
                   <div class={CARD}>
@@ -1985,6 +2003,10 @@
 {#snippet historySwitch()}<Switch
     checked={historyOn}
     onCheckedChange={setHistory}
+  />{/snippet}
+{#snippet mirrorDownloadsSwitch()}<Switch
+    checked={mirrorDownloadsOn}
+    onCheckedChange={(v) => void setMirrorDownloads(v)}
   />{/snippet}
 {#snippet traySwitch()}<Switch
     checked={trayOn}

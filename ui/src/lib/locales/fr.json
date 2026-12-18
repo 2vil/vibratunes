@@ -2309,7 +2309,9 @@
 		"retrying": "Nouvel essai ({attempt}/{max})…",
 		"pause_all": "Mettre les téléchargements en pause",
 		"resume_all": "Reprendre les téléchargements",
-		"status_paused": "En pause"
+		"status_paused": "En pause",
+		"mirror_downloads": "Miroir des téléchargements",
+		"mirror_downloads_hint": "Un téléchargement lancé ici démarre aussi sur les appareils liés — il attend et démarre à l'ouverture de l'autre application. Activez-le aussi là-bas."
 	},
 	"backup": {
 		"export_title": "Exporter une sauvegarde",

@@ -6366,6 +6366,24 @@ impl AppState {
                     }
                 }
             }
+            LinkCommand::MirrorDownload(songs) => {
+                for song in songs {
+                    if crate::local::is_local_song(&song.video_id)
+                        || self.downloads.is_queued_or_downloaded(&song.video_id)
+                    {
+                        continue;
+                    }
+                    self.downloads.queue_song(
+                        song.video_id,
+                        song.title,
+                        song.artists,
+                        song.album,
+                        song.thumbnail,
+                        song.is_upload,
+                        None,
+                    );
+                }
+            }
         }
     }
 

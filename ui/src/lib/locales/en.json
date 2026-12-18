@@ -2309,7 +2309,9 @@
 		"retrying": "Retrying ({attempt}/{max})…",
 		"pause_all": "Pause downloads",
 		"resume_all": "Resume downloads",
-		"status_paused": "Paused"
+		"status_paused": "Paused",
+		"mirror_downloads": "Mirror downloads",
+		"mirror_downloads_hint": "A download started here also starts on linked devices — the transfer waits and starts when the other app opens. Turn it on there too."
 	},
 	"backup": {
 		"export_title": "Export a backup",

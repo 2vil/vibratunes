@@ -243,6 +243,13 @@ impl Db {
                 json  TEXT NOT NULL,
                 at    INTEGER NOT NULL
             );
+            -- Download mirror log: songs of user-started downloads (when Mirror downloads is on),
+            -- kept so a linked device that was closed catches up on its next hello. Bounded to the
+            -- newest 1000 rows by record_mirror_downloads.
+            CREATE TABLE IF NOT EXISTS mirror_downloads (
+                id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                song_json TEXT NOT NULL
+            );
             -- Playlists kept on this machine, no account needed (issue #251). Unlike everything
             -- above except `accounts`, this is the user's own data and not a cache: nothing
             -- rebuilds it. AUTOINCREMENT on both so an id is never handed out twice: a shortcut,
@@ -569,6 +576,42 @@ impl Db {
     pub fn clear_home_cache(&self) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute("DELETE FROM home_cache", []);
+    }
+
+    // --- download mirror event log -------------------------------------------------------------
+
+    /// Append songs for a user-started download to the mirror log and return the newest event id.
+    pub fn record_mirror_downloads(&self, songs: &[innertube::models::metadata::SongItem]) -> i64 {
+        let conn = self.0.lock().unwrap();
+        let mut last = 0i64;
+        for song in songs {
+            let Ok(json) = serde_json::to_string(song) else { continue };
+            if conn.execute("INSERT INTO mirror_downloads(song_json) VALUES(?1)", [json]).is_ok() {
+                last = conn.last_insert_rowid();
+            }
+        }
+        // Keep the log bounded: the newest 1000 rows are plenty for deferred catch-up.
+        let _ = conn.execute(
+            "DELETE FROM mirror_downloads WHERE id <=              (SELECT COALESCE(MAX(id), 0) FROM mirror_downloads) - 1000",
+            [],
+        );
+        last
+    }
+
+    /// Mirror log rows newer than `since`, oldest first.
+    pub fn mirror_downloads_since(&self, since: i64, limit: usize) -> Vec<(i64, String)> {
+        let conn = self.0.lock().unwrap();
+        let mut out = Vec::new();
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT id, song_json FROM mirror_downloads WHERE id > ?1 ORDER BY id LIMIT ?2",
+        ) {
+            if let Ok(rows) = stmt
+                .query_map(rusqlite::params![since, limit as i64], |r| Ok((r.get(0)?, r.get(1)?)))
+            {
+                out.extend(rows.flatten());
+            }
+        }
+        out
     }
 
     /// Persist the canonical selected identity and its two legacy projections atomically. Older
@@ -2110,6 +2153,27 @@ mod tests {
 
     fn db() -> Db {
         Db::open(std::path::Path::new(":memory:")).unwrap()
+    }
+
+    #[test]
+    fn mirror_downloads_log_cursors_events_in_order() {
+        let d = db();
+        assert!(d.mirror_downloads_since(0, 10).is_empty());
+        let song = |id: &str| innertube::models::metadata::SongItem {
+            video_id: id.into(),
+            title: "T".into(),
+            artists: "A".into(),
+            ..Default::default()
+        };
+        let last = d.record_mirror_downloads(&[song("a"), song("b")]);
+        assert_eq!(last, 2);
+        let rows = d.mirror_downloads_since(0, 10);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].0, 1);
+        assert!(d.mirror_downloads_since(last, 10).is_empty());
+        let more = d.record_mirror_downloads(&[song("c")]);
+        assert_eq!(more, 3);
+        assert_eq!(d.mirror_downloads_since(last, 10).len(), 1);
     }
 
     #[test]

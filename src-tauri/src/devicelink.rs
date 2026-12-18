@@ -44,6 +44,8 @@ pub enum LinkCommand {
     TakeOver,
     /// The link's state changed: whether this desktop shows another device's playback may have.
     Changed,
+    /// Download mirror: the other device started downloads and they are queued here too.
+    MirrorDownload(Vec<innertube::models::metadata::SongItem>),
 }
 
 /// Paused longer than this, the device that played last stops being the one this desktop shows
