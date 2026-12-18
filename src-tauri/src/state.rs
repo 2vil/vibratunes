@@ -1255,8 +1255,10 @@ impl AppState {
     }
 
     /// The playlist membership index belongs to one account, so a sign-out or a channel switch
-    /// empties it. Its timestamp goes too, or the next sync would think it was still fresh.
+    /// empties it. Its timestamp goes too, or the next sync would think it was still fresh. The
+    /// offline home cache goes with it: a feed is one account's personalization.
     fn forget_playlist_index(&self) {
+        self.db.clear_home_cache();
         self.db.clear_playlist_index();
         self.db.delete_setting(crate::commands::PLAYLIST_INDEX_STAMP);
         self.db.delete_setting(crate::commands::PLAYLIST_INDEX_READONLY);

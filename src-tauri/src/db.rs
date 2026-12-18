@@ -235,6 +235,14 @@ impl Db {
                 visitor_data           TEXT,
                 added_at               INTEGER NOT NULL
             );
+            -- Last successful home feed per account+params, serialized whole: the offline
+            -- fallback for `get_home`. Browse data is a cache (unlike the user-data tables):
+            -- it is overwritten on every successful fetch and dropped on any auth change.
+            CREATE TABLE IF NOT EXISTS home_cache (
+                key   TEXT PRIMARY KEY,
+                json  TEXT NOT NULL,
+                at    INTEGER NOT NULL
+            );
             -- Playlists kept on this machine, no account needed (issue #251). Unlike everything
             -- above except `accounts`, this is the user's own data and not a cache: nothing
             -- rebuilds it. AUTOINCREMENT on both so an id is never handed out twice: a shortcut,
@@ -537,6 +545,30 @@ impl Db {
     pub fn delete_setting(&self, key: &str) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute("DELETE FROM settings WHERE key = ?1", [key]);
+    }
+
+    // --- home feed cache (offline fallback) ---------------------------------------------------
+
+    pub fn home_cached(&self, key: &str) -> Option<String> {
+        let conn = self.0.lock().unwrap();
+        conn.query_row("SELECT json FROM home_cache WHERE key = ?1", [key], |r| r.get(0))
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    pub fn put_home_cached(&self, key: &str, json: &str) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute(
+            "INSERT INTO home_cache(key, json, at) VALUES(?1, ?2, ?3)
+             ON CONFLICT(key) DO UPDATE SET json = excluded.json, at = excluded.at",
+            rusqlite::params![key, json, now_secs()],
+        );
+    }
+
+    pub fn clear_home_cache(&self) {
+        let conn = self.0.lock().unwrap();
+        let _ = conn.execute("DELETE FROM home_cache", []);
     }
 
     /// Persist the canonical selected identity and its two legacy projections atomically. Older
@@ -2078,6 +2110,24 @@ mod tests {
 
     fn db() -> Db {
         Db::open(std::path::Path::new(":memory:")).unwrap()
+    }
+
+    #[test]
+    fn home_cache_roundtrips_per_key_and_clears() {
+        let d = db();
+        assert_eq!(d.home_cached("v1|ga-a|"), None);
+        d.put_home_cached("v1|ga-a|", "{\"sections\":[]}");
+        d.put_home_cached("v1|ga-a|mood", "{\"sections\":[1]}");
+        d.put_home_cached("v1|ga-b|", "{\"sections\":[2]}");
+        assert_eq!(d.home_cached("v1|ga-a|").as_deref(), Some("{\"sections\":[]}"));
+        assert_eq!(d.home_cached("v1|ga-a|mood").as_deref(), Some("{\"sections\":[1]}"));
+        // Overwrite lands on the same key (the next successful fetch replaces the feed).
+        d.put_home_cached("v1|ga-a|", "{\"sections\":[3]}");
+        assert_eq!(d.home_cached("v1|ga-a|").as_deref(), Some("{\"sections\":[3]}"));
+        // An auth change drops every account's feed at once.
+        d.clear_home_cache();
+        assert_eq!(d.home_cached("v1|ga-a|"), None);
+        assert_eq!(d.home_cached("v1|ga-b|"), None);
     }
 
     #[test]

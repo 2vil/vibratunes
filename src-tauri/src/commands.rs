@@ -989,10 +989,43 @@ fn metadata_client(state: &Arc<AppState>) -> Result<&innertube::YouTubeClient, S
     state.clients.get(innertube::METADATA_CLIENT).ok_or_else(|| "metadata client missing".into())
 }
 
+/// Cache key for one home feed: the active Google account (stable SAPISID hash, `anon` signed
+/// out) plus the mood-chip params. An auth change purges the table (see `forget_playlist_index`
+/// in state.rs), so the account half is belt-and-braces against a stale row surviving a switch.
+fn home_cache_key(db: &crate::db::Db, params: Option<&str>) -> String {
+    let scope = db
+        .get_setting("session_cookie")
+        .as_deref()
+        .and_then(crate::db::account_key)
+        .unwrap_or_else(|| "anon".into());
+    format!("v1|{scope}|{}", params.unwrap_or(""))
+}
+
 #[tauri::command]
-pub async fn get_home(state: St<'_>, params: Option<String>) -> Result<HomePage, String> {
+pub async fn get_home(state: St<'_>, params: Option<String>) -> Result<serde_json::Value, String> {
     let client = metadata_client(&state)?;
-    state.it.home(client, params.as_deref()).await.map_err(|e| e.to_string())
+    let key = home_cache_key(&state.db, params.as_deref());
+    match state.it.home(client, params.as_deref()).await {
+        Ok(page) => {
+            let value = serde_json::to_value(&page).map_err(|e| e.to_string())?;
+            if let Ok(json) = serde_json::to_string(&value) {
+                state.db.put_home_cached(&key, &json);
+            }
+            Ok(value)
+        }
+        Err(e) => {
+            // Offline (or YouTube unreachable): serve the last feed we managed to load instead
+            // of an error page. The UI's in-memory page cache covers revisits within a session;
+            // this covers a restart and a long outage. A corrupt row is just a miss.
+            if let Some(json) = state.db.home_cached(&key) {
+                if let Ok(value) = serde_json::from_str::<serde_json::Value>(&json) {
+                    tracing::debug!(key = %key, "home served from the offline cache");
+                    return Ok(value);
+                }
+            }
+            Err(e.to_string())
+        }
+    }
 }
 
 /// Home's Live section (#424): broadcasts on air from official artist channels, most watched

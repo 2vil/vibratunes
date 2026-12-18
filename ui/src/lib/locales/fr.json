@@ -229,7 +229,8 @@
 		"unreachable": "Impossible de joindre YouTube Music. Vérifiez votre connexion.",
 		"offline_title": "Aucune connexion",
 		"offline_body": "Vibratunes ne parvient pas à joindre YouTube Music. Vérifiez votre connexion Internet puis réessayez.",
-		"generic_title": "Une erreur est survenue"
+		"generic_title": "Une erreur est survenue",
+		"open_downloads": "Ouvrir mes téléchargements"
 	},
 	"nav": {
 		"home": "Accueil",
@@ -396,7 +397,8 @@
 			"daily_discover": "Votre découverte du jour",
 			"music_videos": "Clips vidéo pour vous"
 		},
-		"all_hidden": "Tous les éléments de l'accueil sont désactivés."
+		"all_hidden": "Tous les éléments de l'accueil sont désactivés.",
+		"offline_stale": "Vous êtes hors ligne — affichage du dernier accueil chargé."
 	},
 	"history": {
 		"title": "Historique",

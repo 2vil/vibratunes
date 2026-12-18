@@ -229,7 +229,8 @@
 		"unreachable": "Can't reach YouTube Music. Check your connection.",
 		"offline_title": "No connection",
 		"offline_body": "Vibratunes can't reach YouTube Music. Check your internet connection, then try again.",
-		"generic_title": "Something went wrong"
+		"generic_title": "Something went wrong",
+		"open_downloads": "Open my downloads"
 	},
 	"nav": {
 		"home": "Home",
@@ -396,7 +397,8 @@
 			"daily_discover": "Your daily discover",
 			"music_videos": "Music videos for you"
 		},
-		"all_hidden": "Everything on home is switched off."
+		"all_hidden": "Everything on home is switched off.",
+		"offline_stale": "You're offline — showing the last home feed we loaded."
 	},
 	"history": {
 		"title": "History",

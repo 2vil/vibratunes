@@ -3,13 +3,19 @@
 	// string and starts being something a user can act on. A dead wifi used to render as
 	// `http: error sending request for url (https://music.youtube.com/youtubei/v1/browse)` in red.
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { RefreshIcon, Alert02Icon, NoInternetIcon } from '@hugeicons/core-free-icons';
+	import { RefreshIcon, Alert02Icon, NoInternetIcon, Download04Icon } from '@hugeicons/core-free-icons';
 	import { Button } from '$lib/components/ui/button';
 	import { isUnreachable } from '$lib/neterr';
 	import { whenBackOnline } from '$lib/reconnect';
 	import { t } from '$lib/i18n.svelte';
 
-	let { message, onRetry }: { message: string; onRetry: () => void } = $props();
+	// `onOpenDownloads` is home's way out of a dead end: offline with no cached feed, what the
+	// user can still do is play what is already on this machine (Android shows the same door).
+	let {
+		message,
+		onRetry,
+		onOpenDownloads,
+	}: { message: string; onRetry: () => void; onOpenDownloads?: () => void } = $props();
 
 	const offline = $derived(isUnreachable(message));
 
@@ -49,9 +55,17 @@
 		     directly would hand the callback a MouseEvent, and any retry handler with an optional
 		     parameter (like home's `load`) would silently receive it as an argument instead of its
 		     default. -->
-		<Button variant="outline" size="sm" class="mt-3 gap-2" onclick={() => onRetry()}>
-			<HugeiconsIcon icon={RefreshIcon} class="h-4 w-4" />
-			{t('common.try_again')}
-		</Button>
+		<div class="mt-3 flex gap-2">
+			<Button variant="outline" size="sm" class="gap-2" onclick={() => onRetry()}>
+				<HugeiconsIcon icon={RefreshIcon} class="h-4 w-4" />
+				{t('common.try_again')}
+			</Button>
+			{#if offline && onOpenDownloads}
+				<Button variant="secondary" size="sm" class="gap-2" onclick={() => onOpenDownloads?.()}>
+					<HugeiconsIcon icon={Download04Icon} class="h-4 w-4" />
+					{t('errors.open_downloads')}
+				</Button>
+			{/if}
+		</div>
 	</div>
 </div>

@@ -693,6 +693,9 @@ export const getHome = (params?: string) => invoke<HomePage>('get_home', { param
 /** Home's Live section: broadcasts on air from official artist channels, most watched first (#424). */
 export const getLiveNow = () => invoke<BrowseItem[]>('get_live_now');
 export const getHomeMore = (token: string) => invoke<HomePage>('get_home_more', { token });
+/** Whether YouTube Music answers at all (any HTTP status counts) - home uses it to know when
+ *  the feed it just showed came from the on-disk offline cache instead of the network. */
+export const networkReachable = () => invoke<boolean>('network_reachable');
 
 /** A comment's author. `channel_id` and `avatar` are absent when YouTube omitted them. */
 export interface CommentAuthor {

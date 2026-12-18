@@ -8,6 +8,7 @@
     DashboardSquareEditIcon,
     IterationCcwIcon,
     MusicNote01Icon,
+    NoInternetIcon,
     ViewOffSlashIcon,
   } from "@hugeicons/core-free-icons";
   import { Skeleton } from "$lib/components/ui/skeleton";
@@ -45,13 +46,17 @@
     interleave,
     recentItems,
   } from "$lib/personal";
-  import { getCached, putCached } from "$lib/pagecache";
+  import { getCached, invalidateCached, putCached } from "$lib/pagecache";
+  import { whenBackOnline } from "$lib/reconnect";
 
   const FORGOTTEN_KEY = "home:forgotten";
 
   let home = $state<HomePage | null>(null);
   let loading = $state(true);
   let error = $state<string | null>(null);
+  // The feed on screen came from a cache because YouTube is unreachable (the in-memory page
+  // cache, or Rust's on-disk home cache after a restart): say so instead of letting it look live.
+  let offlineStale = $state(false);
   // The mood chips + which one is active. Kept out of `home` so the row survives a filter switch's
   // loading state (every home response carries the same chips anyway).
   let chips = $state<HomeChip[]>([]);
@@ -283,6 +288,7 @@
       loading = false;
       noteForgotten();
       cater(hit, params);
+      noteReachability(params);
       // Show the cached feed and leave it alone for this visit. A background revalidation
       // replaces the whole feed on return and re-lays out every section under the restored
       // scroll position - trading freshness for a stable page. The five minutes runs from
@@ -301,6 +307,7 @@
       putCached(key, fresh);
       noteForgotten();
       cater(fresh, params);
+      noteReachability(params);
       seekForgotten(params); // background: the feed is already on screen
     } catch (e) {
       if (!hit) error = String(e);
@@ -308,6 +315,25 @@
       loading = false;
     }
   }
+
+  // After a load that put a feed on screen, ask whether YouTube actually answers: no means the
+  // feed came from a cache (memory within the session, disk across restarts - `get_home` falls
+  // back to it). Probing after the paint keeps the chip from delaying the cached feed.
+  async function noteReachability(forParams: string | null) {
+    const reachable = await api.networkReachable().catch(() => false);
+    if (selected === forParams) offlineStale = !reachable;
+  }
+
+  // A stale feed is a dead end the moment the network returns: drop the cached page and load
+  // again (the in-memory cache would otherwise keep serving the same bytes for its TTL).
+  $effect(() => {
+    if (!offlineStale) return;
+    const cancel = whenBackOnline(() => {
+      invalidateCached(homeKey());
+      void load(selected);
+    });
+    return cancel;
+  });
 
   async function loadMore() {
     const token = home?.continuation;
@@ -515,6 +541,12 @@
 		     Space is the only thing between sections, no rules (#319), so it has to be generous:
 		     any closer than gap-12 and a heading reads as the caption of the row above it. -->
     <div class="content-in flex flex-col gap-12">
+      {#if offlineStale && home?.sections.length}
+        <div class="-mb-6 flex items-center gap-2 text-xs text-muted-foreground">
+          <HugeiconsIcon icon={NoInternetIcon} class="h-4 w-4" />
+          <span>{t("home.offline_stale")}</span>
+        </div>
+      {/if}
       {#each visible as block (block.id)}
         {#if block.shelf}
           <Shelf
@@ -579,7 +611,11 @@
       {#if loading}
         {@render shelfSkeletons(3)}
       {:else if error}
-        <ErrorState message={error} onRetry={() => load(selected)} />
+        <ErrorState
+          message={error}
+          onRetry={() => load(selected)}
+          onOpenDownloads={() => goto("/library?tab=local")}
+        />
       {:else if !home?.sections.length}
         <!-- A dead end needs a way out, not a sentence. Signed out, that's the sign-in that fills
 				     this page; signed in, an empty feed is a bad response and retrying usually fixes it. -->
