@@ -1130,9 +1130,9 @@ const LRCRED_ROOT: &str = "https://lrc.red";
 /// Lrc.Red's terms want a User-Agent naming the app with a link and a contact email, and a link
 /// back wherever its lyrics show (the source picker's row).
 const LRCRED_UA: &str = concat!(
-    "Limusic v",
+    "Vibratunes v",
     env!("CARGO_PKG_VERSION"),
-    " (https://github.com/SimoHypers/limusic; contact@limusic.app)"
+    " (https://github.com/2vil/vibratunes; contact@limusic.app)"
 );
 
 fn lrcred(url: String) -> reqwest::RequestBuilder {
