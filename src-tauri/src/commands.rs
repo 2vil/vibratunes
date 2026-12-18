@@ -296,7 +296,7 @@ pub async fn get_queue(state: St<'_>) -> Result<serde_json::Value, String> {
 /// `visitor_data`) and internal blobs (`queue_json`, `queue_index`, `queue_position`) never cross
 /// into the webview: they'd otherwise ship the login credential to the renderer on every open, and
 /// the webview can't overwrite them either.
-pub(crate) const UI_SETTINGS: [&str; 37] = [
+pub(crate) const UI_SETTINGS: [&str; 38] = [
     "volume",
     "proxy",
     "quality",
@@ -334,6 +334,7 @@ pub(crate) const UI_SETTINGS: [&str; 37] = [
     "crossfade_secs",
     "locale",
     "mirror_downloads",
+    "content_country",
 ];
 
 /// Resolve the music video for `video_id` and hand back a `limusicvideo://` URL the player view
@@ -456,6 +457,11 @@ pub async fn get_settings(state: St<'_>) -> Result<serde_json::Value, String> {
         .filter(|(k, _)| UI_SETTINGS.contains(&k.as_str()))
         .map(|(k, v)| (k, serde_json::Value::String(v)))
         .collect();
+    // Always report the country in force: stored pick, else derived from the UI language.
+    if !map.contains_key("content_country") {
+        let locale = map.get("locale").and_then(|v| v.as_str()).unwrap_or("en").to_owned();
+        map.insert("content_country".into(), crate::state::country_for_locale(&locale).into());
+    }
     map.insert("native_chrome".into(), native_chrome(&state.db).into());
     // Windows 11 rounds an undecorated window with a shadow (our main window) by itself, so the
     // SPA's own rounding would leave transparent slivers inside DWM's curve (#504). Windows 10
@@ -478,6 +484,16 @@ pub async fn set_setting(
     if !UI_SETTINGS.contains(&key.as_str()) {
         return Err(format!("unknown setting: {key}"));
     }
+    // Normalise a content country before anything stores it: the UI and YouTube expect "FR", not "fr".
+    let value = if key == "content_country" {
+        let gl = value.trim().to_ascii_uppercase();
+        if gl.len() != 2 || !gl.chars().all(|c| c.is_ascii_alphabetic()) {
+            return Err(format!("unknown content country: {value}"));
+        }
+        gl
+    } else {
+        value
+    };
     // The queue panel's switch is the playing device's: while the player bar controls a linked
     // phone, it flips the phone's Autoplay and leaves this desktop's as it is.
     if key == "autoplay" && state.showing_remote() {
@@ -570,9 +586,14 @@ pub async fn set_setting(
     // remounts the route afterwards, so what is already on screen follows without a restart.
     if key == "locale" {
         state.it.set_locale(&value);
-        // The catalogue follows the UI language too (fr → FR), matching Android's content
-        // country: tracks region-locked in the US resolve, and feeds come from that region.
-        state.it.set_content_country(crate::state::country_for_locale(&value));
+        // With no explicit content country picked, the catalogue follows the UI language
+        // (fr → FR), like Android's default content country.
+        if state.db.get_setting("content_country").is_none() {
+            state.it.set_content_country(crate::state::country_for_locale(&value));
+        }
+    }
+    if key == "content_country" {
+        state.it.set_content_country(&value);
     }
     // Applies to what's fetched from here on: the live queue keeps whatever is already in it.
     if key == "hide_videos" {

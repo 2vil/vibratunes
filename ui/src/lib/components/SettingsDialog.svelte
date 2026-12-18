@@ -87,6 +87,7 @@
     recheckForUpdates,
   } from "$lib/updater.svelte";
   import { getVersion } from "@tauri-apps/api/app";
+  import { CONTENT_COUNTRIES, countryLabel } from "$lib/countries";
   import {
     t,
     tEn,
@@ -215,6 +216,7 @@
   );
   let langOpen = $state(false);
   let settings = $state<Record<string, string>>({});
+  const contentCountry = $derived(settings.content_country || "US");
   let clients = $state<string[]>([]);
   let proxyInput = $state("");
   /// How many blocked artists the section shows before the "show all" toggle. The list is never
@@ -930,6 +932,12 @@
     await api.setSetting("mirror_downloads", settings.mirror_downloads);
   }
 
+  async function setContentCountry(gl: string) {
+    settings.content_country = gl;
+    await api.setSetting("content_country", gl);
+    refreshLanguage();
+  }
+
   async function setBeta(on: boolean) {
     settings.update_channel = on ? "beta" : "stable";
     await api.setSetting("update_channel", settings.update_channel);
@@ -1323,6 +1331,11 @@
                       desc: t("settings.general.language_hint"),
                       control: languageTrigger,
                       below: langOpen ? languageList : undefined,
+                    })}
+                    {@render row({
+                      title: t("settings.general.content_country"),
+                      desc: t("settings.general.content_country_hint"),
+                      control: contentCountryPicker,
                     })}
                   </div>
                 </section>
@@ -1979,6 +1992,33 @@
       setLocale(id).then(refreshLanguage);
     }}
   />
+{/snippet}
+
+{#snippet contentCountryPicker()}
+  <Select.Root
+    type="single"
+    value={contentCountry}
+    onValueChange={(v) => v && setContentCountry(v)}
+  >
+    <Select.Trigger
+      class="w-52 shrink-0"
+      aria-label={t("settings.general.content_country")}
+    >
+      <span class="flex-1 truncate text-left">
+        {countryLabel(contentCountry, currentLocale.id)} ({contentCountry})
+      </span>
+    </Select.Trigger>
+    <Select.Content>
+      {#each CONTENT_COUNTRIES as code (code)}
+        <Select.Item
+          value={code}
+          label={`${countryLabel(code, currentLocale.id)} (${code})`}
+        >
+          {countryLabel(code, currentLocale.id)} ({code})
+        </Select.Item>
+      {/each}
+    </Select.Content>
+  </Select.Root>
 {/snippet}
 
 {#snippet tunnelSwitch()}<Switch

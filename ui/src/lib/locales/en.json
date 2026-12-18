@@ -806,7 +806,9 @@
 			"tunnel_config": "Tunnel config",
 			"tunnel_config_none": "None yet - import a WireGuard .conf to enable the tunnel",
 			"tunnel_import": "Import .conf",
-			"tunnel_imported": "Imported {name}"
+			"tunnel_imported": "Imported {name}",
+			"content_country": "Content country",
+			"content_country_hint": "The YouTube Music catalogue country requests use. Region-locked tracks follow this pick; left at its language default unless changed here."
 		},
 		"themes": {
 			"interface_font": "Interface font",

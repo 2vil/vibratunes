@@ -1260,8 +1260,15 @@ pub fn run() {
             // webview could tell us; the SPA writes it whenever it changes (`set_setting`).
             if let Some(hl) = db.get_setting("locale") {
                 it.set_locale(&hl);
-                it.set_content_country(crate::state::country_for_locale(&hl));
             }
+            // Content country: the explicit Settings pick, else derived from the UI language.
+            let country = db.get_setting("content_country").unwrap_or_else(|| {
+                crate::state::country_for_locale(
+                    db.get_setting("locale").as_deref().unwrap_or("en"),
+                )
+                .to_owned()
+            });
+            it.set_content_country(&country);
             it.set_hide_videos(db.get_setting("hide_videos").as_deref() == Some("true"));
             // Read while `db` is still ours; the window is decorated further down, once the rest of
             // the setup that could fail is out of the way.
