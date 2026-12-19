@@ -448,6 +448,16 @@ impl DownloadManager {
         self.is_downloaded(video_id)
     }
 
+    /// The task id of this song's failed attempt, if one is showing.
+    pub fn failed_task_id(&self, video_id: &str) -> Option<String> {
+        self.tasks
+            .lock()
+            .ok()?
+            .iter()
+            .find(|t| t.video_id == video_id && t.status == DownloadStatus::Failed)
+            .map(|t| t.id.clone())
+    }
+
     pub fn get_downloaded_path(&self, video_id: &str) -> Option<String> {
         if let Ok(Some(track)) = self.db.get_downloaded_track(video_id) {
             if Path::new(&track.file_path).exists() {

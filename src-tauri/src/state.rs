@@ -6373,6 +6373,12 @@ impl AppState {
                     {
                         continue;
                     }
+                    // A mirrored song that failed before: retry that attempt instead of
+                    // queueing a second task next to the failed card.
+                    if let Some(task_id) = self.downloads.failed_task_id(&song.video_id) {
+                        let _ = self.downloads.retry_failed(&task_id);
+                        continue;
+                    }
                     self.downloads.queue_song(
                         song.video_id,
                         song.title,

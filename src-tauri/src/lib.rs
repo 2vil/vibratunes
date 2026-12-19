@@ -1387,6 +1387,10 @@ pub fn run() {
             // The tunnel was up at launch: downloads stay at 2 concurrent through it.
             app_state.downloads.apply_tunnel_cap(tunnel_ports.is_some());
 
+            // Mirrored downloads that never landed (network was off, app closed): try again now
+            // that the queue exists; hello exchanges retry whatever is still pending later.
+            app_state.link.retry_pending_mirror_downloads();
+
             // Recover downloaded files after a reinstall: the database is empty but the files on
             // disk carry their video id in the tags, so a scan repopulates it and nothing gets
             // downloaded twice. Background: it walks the whole download folder with tag reads.

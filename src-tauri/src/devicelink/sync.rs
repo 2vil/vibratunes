@@ -34,6 +34,13 @@ const MATCH_THEME: &str = "link_match_theme";
 /// When the user last changed the look here (unix ms). Unset reads 0; switching Match on writes -1,
 /// older than any look, so the other device's wins even when it was never changed.
 const THEME_AT: &str = "link_theme_at";
+/// Mirror downloads received but not yet downloaded here, retried on hello/start: the cursor
+/// advances on receipt, so without this list a failed mirror download is never sent again.
+const MIRROR_PENDING: &str = "mirror_download_pending";
+/// Attempts after which a pending mirror song is dropped (deleted video, permanent refusal).
+const MIRROR_PENDING_MAX_ATTEMPTS: i64 = 10;
+/// Cap on remembered pending mirror songs.
+const MIRROR_PENDING_MAX: usize = 500;
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 struct Peer {
@@ -230,6 +237,9 @@ impl LinkSession {
                 if self.mirror_downloads_enabled() && flag("downloads") {
                     self.send_downloads(from, downloads_since);
                 }
+                if self.mirror_downloads_enabled() && flag("downloads") {
+                    self.retry_pending_mirror_downloads();
+                }
             }
             "sync_pull" => {
                 if sharing && self.sync().heard.get(from).is_some_and(|h| h.history) {
@@ -308,10 +318,87 @@ impl LinkSession {
             .unwrap_or_default();
         let seq = a.get("seq").and_then(Value::as_i64).unwrap_or(0);
         if !songs.is_empty() {
+            // Persist before queueing and before the cursor advances below: the sender sends
+            // each event once, so a song that fails here (network off, app closed) would never
+            // come again unless we keep it ourselves (see retry_pending_mirror_downloads).
+            self.add_mirror_pending(&songs);
             let _ = self.cmd_tx.send(LinkCommand::MirrorDownload(songs));
         }
         if seq > 0 {
             self.update_peer(from, |p| p.downloads_since = p.downloads_since.max(seq));
+        }
+    }
+
+    /// Pending mirror entries as stored: `[{song: <wire>, attempts: n}]`.
+    fn mirror_pending(&self) -> Vec<Value> {
+        self.db
+            .get_setting(MIRROR_PENDING)
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+    }
+
+    fn store_mirror_pending(&self, entries: &[Value]) {
+        self.db.set_setting(MIRROR_PENDING, &Value::Array(entries.to_vec()).to_string());
+    }
+
+    /// Remember received mirror songs until they are downloaded here, deduped by video id.
+    fn add_mirror_pending(&self, songs: &[SongItem]) {
+        let _held = self.sync();
+        let mut entries = self.mirror_pending();
+        let known: std::collections::HashSet<String> = entries
+            .iter()
+            .filter_map(|e| e.get("song").and_then(|s| s.get("id")).and_then(Value::as_str))
+            .map(str::to_owned)
+            .collect();
+        for song in songs {
+            if known.contains(song.video_id.as_str()) {
+                continue;
+            }
+            if let Some(wire) = song_to_wire(song) {
+                entries.push(json!({ "song": wire, "attempts": 0 }));
+            }
+        }
+        if entries.len() > MIRROR_PENDING_MAX {
+            entries.drain(..entries.len() - MIRROR_PENDING_MAX);
+        }
+        self.store_mirror_pending(&entries);
+    }
+
+    /// Re-queue mirrored downloads that never landed: drop the downloaded and the exhausted
+    /// ones, queue the rest. Runs at startup, on a peer's hello and when mirror is switched on,
+    /// so a failure while the network was off is picked up again once it is back, instead of
+    /// being lost with the advanced cursor.
+    pub fn retry_pending_mirror_downloads(&self) {
+        if !self.mirror_downloads_enabled() {
+            return;
+        }
+        let again = {
+            let _held = self.sync();
+            let pending = self.mirror_pending();
+            if pending.is_empty() {
+                return;
+            }
+            let mut keep: Vec<Value> = Vec::new();
+            let mut again: Vec<SongItem> = Vec::new();
+            for entry in &pending {
+                let Some(wire) = entry.get("song") else { continue };
+                let Some(song) = song_from_wire(wire) else { continue };
+                if self.db.get_downloaded_track(&song.video_id).ok().flatten().is_some() {
+                    continue; // landed: drop
+                }
+                let attempts = entry.get("attempts").and_then(Value::as_i64).unwrap_or(0);
+                if attempts >= MIRROR_PENDING_MAX_ATTEMPTS {
+                    continue; // gave up: drop
+                }
+                keep.push(json!({ "song": wire.clone(), "attempts": attempts + 1 }));
+                again.push(song);
+            }
+            self.store_mirror_pending(&keep);
+            again
+        };
+        if !again.is_empty() {
+            let _ = self.cmd_tx.send(LinkCommand::MirrorDownload(again));
         }
     }
 
@@ -321,6 +408,7 @@ impl LinkSession {
         for id in self.online() {
             self.sync_hello(&id, true);
         }
+        self.retry_pending_mirror_downloads();
     }
 
     // --- plays ----------------------------------------------------------------------------------
