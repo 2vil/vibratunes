@@ -373,7 +373,7 @@ jobs:
       - name: Check the bundled libavfilter has FFmpeg's rubberband filter
         run: |
           set -euo pipefail
-          APP=target/release/bundle/macos/limusic.app
+          APP=target/release/bundle/macos/vibratunes.app
           # Exactly one, not a glob that picks whichever comes first: a second copy means something
           # still imports the bottle's libavfilter and the app may load that one instead.
           set -- "$APP"/Contents/Frameworks/libavfilter.12*.dylib
