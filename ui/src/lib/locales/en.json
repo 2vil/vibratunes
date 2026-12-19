@@ -808,7 +808,8 @@
 			"tunnel_import": "Import .conf",
 			"tunnel_imported": "Imported {name}",
 			"content_country": "Content country",
-			"content_country_hint": "The YouTube Music catalogue country requests use. Region-locked tracks follow this pick; left at its language default unless changed here."
+			"content_country_hint": "The YouTube Music catalogue country requests use. Region-locked tracks follow this pick; left at its language default unless changed here.",
+			"content_country_search": "Search countries"
 		},
 		"themes": {
 			"interface_font": "Interface font",

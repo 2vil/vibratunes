@@ -808,7 +808,8 @@
 			"tunnel_import": "Importer un fichier .conf",
 			"tunnel_imported": "{name} importé",
 			"content_country": "Pays du contenu",
-			"content_country_hint": "Le pays du catalogue YouTube Music utilisé pour les requêtes. Les titres soumis à une restriction régionale suivent ce choix ; par défaut il suit la langue de l'interface."
+			"content_country_hint": "Le pays du catalogue YouTube Music utilisé pour les requêtes. Les titres soumis à une restriction régionale suivent ce choix ; par défaut il suit la langue de l'interface.",
+			"content_country_search": "Rechercher un pays"
 		},
 		"themes": {
 			"interface_font": "Police de l'interface",

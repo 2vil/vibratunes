@@ -26,6 +26,8 @@
     ComputerPhoneSyncIcon,
     Search01Icon,
     ArrowRight01Icon,
+    Tick02Icon,
+    UnfoldMoreIcon,
   } from "@hugeicons/core-free-icons";
   import { goto } from "$app/navigation";
   import { Button } from "$lib/components/ui/button";
@@ -36,6 +38,7 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import * as AlertDialog from "$lib/components/ui/alert-dialog";
   import * as Popover from "$lib/components/ui/popover";
+  import * as Command from "$lib/components/ui/command";
   import * as Select from "$lib/components/ui/select";
   import { HELP_COMBO, IS_MAC } from "$lib/shortcuts";
   import { copyText } from "$lib/clipboard";
@@ -215,6 +218,8 @@
       currentLocale.id,
   );
   let langOpen = $state(false);
+  let countryOpen = $state(false);
+  let countryQuery = $state("");
   let settings = $state<Record<string, string>>({});
   const contentCountry = $derived(settings.content_country || "US");
   let clients = $state<string[]>([]);
@@ -1995,30 +2000,60 @@
 {/snippet}
 
 {#snippet contentCountryPicker()}
-  <Select.Root
-    type="single"
-    value={contentCountry}
-    onValueChange={(v) => v && setContentCountry(v)}
+  <Popover.Root
+    bind:open={countryOpen}
+    onOpenChange={(open) => {
+      if (open) countryQuery = "";
+    }}
   >
-    <Select.Trigger
-      class="w-52 shrink-0"
+    <Popover.Trigger
+      class="border-input bg-input/30 hover:bg-input/50 focus-visible:border-ring focus-visible:ring-ring/50 flex h-9 w-52 shrink-0 items-center justify-between gap-1.5 rounded-4xl border px-3 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px]"
       aria-label={t("settings.general.content_country")}
     >
       <span class="flex-1 truncate text-left">
         {countryLabel(contentCountry, currentLocale.id)} ({contentCountry})
       </span>
-    </Select.Trigger>
-    <Select.Content>
-      {#each CONTENT_COUNTRIES as code (code)}
-        <Select.Item
-          value={code}
-          label={`${countryLabel(code, currentLocale.id)} (${code})`}
-        >
-          {countryLabel(code, currentLocale.id)} ({code})
-        </Select.Item>
-      {/each}
-    </Select.Content>
-  </Select.Root>
+      <HugeiconsIcon
+        icon={UnfoldMoreIcon}
+        strokeWidth={2}
+        class="text-muted-foreground size-4 shrink-0 pointer-events-none"
+      />
+    </Popover.Trigger>
+    <Popover.Content align="end" class="w-64 p-0">
+      <Command.Root>
+        <Command.Input
+          bind:value={countryQuery}
+          placeholder={t("settings.general.content_country_search")}
+          aria-label={t("settings.general.content_country_search")}
+        />
+        <Command.List class="max-h-64">
+          <Command.Empty>{t("common.no_matches")}</Command.Empty>
+          <Command.Group>
+            {#each CONTENT_COUNTRIES as code (code)}
+              <Command.Item
+                value={`${countryLabel(code, currentLocale.id)} ${code}`}
+                onSelect={() => {
+                  countryOpen = false;
+                  setContentCountry(code);
+                }}
+              >
+                <HugeiconsIcon
+                  icon={Tick02Icon}
+                  strokeWidth={2}
+                  class="size-4 shrink-0 {code === contentCountry
+                    ? 'opacity-100'
+                    : 'opacity-0'}"
+                />
+                <span class="flex-1 truncate">
+                  {countryLabel(code, currentLocale.id)} ({code})
+                </span>
+              </Command.Item>
+            {/each}
+          </Command.Group>
+        </Command.List>
+      </Command.Root>
+    </Popover.Content>
+  </Popover.Root>
 {/snippet}
 
 {#snippet tunnelSwitch()}<Switch
