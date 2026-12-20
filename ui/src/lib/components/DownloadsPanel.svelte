@@ -35,11 +35,13 @@
 
 	function friendlyError(error: string | undefined): string {
 		const e = error ?? '';
-		if (e.includes('Unreachable') || e.includes('AllClientsFailed'))
+		// AllClientsFailed means YouTube answered but refused this track (typically a country
+		// block or a tunnel whose exit does not match the content country), not an outage.
+		if (e.includes('AllClientsFailed')) return t('download.err_region');
+		if (e.includes('Unreachable') || e.includes('error sending request'))
 			return t('download.err_unreachable');
 		if (e.includes('Stream read error') || e.includes('error decoding'))
 			return t('download.err_transfer');
-		if (e.includes('error sending request')) return t('download.err_unreachable');
 		return e || t('download.status_failed');
 	}
 
@@ -274,9 +276,16 @@
 						{:else if task.status === 'queued'}
 							<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
 								{#if task.attempt > 0}
-									<span class="truncate"
-										>{t('download.retrying', { attempt: task.attempt, max: task.max_attempts })}</span
-									>
+									<div class="min-w-0 flex-1">
+										<span class="block truncate"
+											>{t('download.retrying', { attempt: task.attempt, max: task.max_attempts })}</span
+										>
+										{#if task.error}
+											<p class="truncate text-[11px] text-destructive" title={task.error}>
+												{friendlyError(task.error)}
+											</p>
+										{/if}
+									</div>
 								{:else}
 									<HugeiconsIcon icon={Loading03Icon} class="h-3.5 w-3.5 animate-spin opacity-60" />
 									<span>{t('download.status_queued')}</span>

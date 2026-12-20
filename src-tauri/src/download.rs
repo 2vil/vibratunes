@@ -944,7 +944,9 @@ impl DownloadManager {
                     let wait = retry_backoff(attempt);
                     self.update_task(&task_id, |t| {
                         t.status = DownloadStatus::Queued;
-                        t.error = None;
+                        // Keep the reason visible while backing off: the panel shows it under the
+                        // "Retrying (n/max)" line, so a geo/tunnel refusal is named right away.
+                        t.error = Some(m.clone());
                         t.attempt = attempt;
                         t.max_attempts = MAX_NO_PROGRESS_ATTEMPTS;
                     });

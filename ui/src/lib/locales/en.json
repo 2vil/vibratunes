@@ -2284,6 +2284,7 @@
 		"retry_all": "Retry failed downloads",
 		"retry_all_queued": "{count} download(s) queued again",
 		"retry_all_none": "Nothing failed to retry",
+		"err_region": "YouTube refuses this track from this region or tunnel - check the content country or the WireGuard tunnel",
 		"err_unreachable": "Could not reach YouTube through the tunnel - a retry is coming",
 		"err_transfer": "Transfer interrupted - the tunnel dropped mid-download; retrying",
 		"pick_folder": "Choose a download folder",

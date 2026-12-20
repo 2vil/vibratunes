@@ -2284,6 +2284,7 @@
 		"retry_all": "Réessayer les téléchargements échoués",
 		"retry_all_queued": "{count} téléchargement(s) remis dans la file d'attente",
 		"retry_all_none": "Aucun échec à réessayer",
+		"err_region": "YouTube refuse ce titre depuis cette région ou ce tunnel - vérifiez le pays du contenu ou le tunnel WireGuard",
 		"err_unreachable": "Impossible de joindre YouTube via le tunnel - une nouvelle tentative arrive",
 		"err_transfer": "Transfert interrompu - le tunnel a été coupé pendant le téléchargement ; nouvelle tentative en cours",
 		"pick_folder": "Choisir un dossier de téléchargement",
