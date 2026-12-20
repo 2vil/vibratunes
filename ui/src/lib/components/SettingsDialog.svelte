@@ -1859,20 +1859,6 @@
 
                 <section class={GROUP}>
                   <h3 class={LABEL}>
-                    {t("settings.sections.support")}
-                  </h3>
-                  <div data-settings-card class={CARD}>
-                    {@render row({
-                      title: t("settings.about.discord"),
-                      desc: t("settings.about.discord_hint"),
-                      control: discordButton,
-                      tall: true,
-                    })}
-                  </div>
-                </section>
-
-                <section class={GROUP}>
-                  <h3 class={LABEL}>
                     {t("settings.sections.updates")}
                   </h3>
                   <div data-settings-card class={CARD}>
@@ -2474,17 +2460,6 @@
 {#snippet reportButton()}
   <Button size="sm" onclick={openBugForm}>
     {t("settings.about.report_issue_button")}
-  </Button>
-{/snippet}
-
-{#snippet discordButton()}
-  <Button
-    variant="secondary"
-    size="sm"
-    onclick={() => api.openExternal(api.DISCORD_URL)}
-  >
-    <HugeiconsIcon icon={DiscordIcon} size={15} strokeWidth={1.8} />
-    {t("settings.about.discord_button")}
   </Button>
 {/snippet}
 
