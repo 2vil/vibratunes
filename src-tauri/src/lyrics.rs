@@ -459,11 +459,22 @@ async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> Option<Lyric
         let kept = twin.is_none() || cached.as_ref().is_some_and(kept_on_video);
         // Cached before `ask` caught one-cue lyrics (#539): ask the chain again, unless the
         // source was picked by hand, which stays and reads as plain.
-        if kept && !cached.as_ref().is_some_and(|l| is_flat(l) && !l.pinned) {
-            if let Some(l) = &cached {
+        if let Some(l) = &cached {
+            if kept && !(is_flat(l) && !l.pinned) {
                 refresh_stale(state, &req, l, now - at);
+                return Some(decode_cached(l.clone())).map(unsync_flat);
             }
-            return cached.map(decode_cached).map(unsync_flat);
+        } else if kept {
+            // A cached miss should not mask lyrics embedded in a downloaded audio file.
+            if let Some(file_path) = state.downloads.get_downloaded_path(&video_id) {
+                if let Some(embedded) = get_embedded_lyrics(&file_path) {
+                    if let Ok(json) = serde_json::to_string(&embedded) {
+                        state.db.put_lyrics(&video_id, Some(&json), now);
+                    }
+                    return Some(embedded);
+                }
+            }
+            return None;
         }
     }
     // For downloaded tracks: read embedded tag before hitting the network
@@ -1268,21 +1279,30 @@ fn parse_lrc_time(tag: &str) -> Option<u64> {
     Some((m * 60 + s) * 1000 + ms)
 }
 
-/// Read lyrics embedded in an audio file's tags (e.g. downloaded M4A/Opus or local file).
+/// Read lyrics embedded in an audio file's tags (e.g. downloaded M4A/Opus or local file),
+/// or from a sidecar `.lrc` file beside it.
 pub fn get_embedded_lyrics(file_path: &str) -> Option<Lyrics> {
     use lofty::file::TaggedFileExt;
     use lofty::tag::ItemKey;
-    let tagged = lofty::probe::Probe::open(file_path).ok()?.read().ok()?;
-    let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
-    let lyrics_text = tag.get_string(&ItemKey::Lyrics)?.trim();
-    if lyrics_text.is_empty() {
-        return None;
-    }
-    let lines = parse_lrc(lyrics_text);
+    let tag_lyrics = lofty::probe::Probe::open(file_path)
+        .ok()
+        .and_then(|p| p.read().ok())
+        .and_then(|tagged| {
+            let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+            let text = tag.get_string(&ItemKey::Lyrics)?.trim();
+            (!text.is_empty()).then(|| text.to_owned())
+        });
+    let lyrics_text = tag_lyrics.or_else(|| {
+        let sidecar = std::path::Path::new(file_path).with_extension("lrc");
+        let text = std::fs::read_to_string(sidecar).ok()?;
+        let trimmed = text.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_owned())
+    })?;
+    let lines = parse_lrc_or_ttml(&lyrics_text);
     let mut lyrics = if !lines.is_empty() && lines.iter().any(|l| l.time_ms.is_some()) {
         from_parsed("Downloaded", lines)?
     } else {
-        plain_from_text(Some(lyrics_text), "Downloaded")?
+        plain_from_text(Some(&lyrics_text), "Downloaded")?
     };
     lyrics.provider = "downloaded".to_string();
     Some(lyrics)

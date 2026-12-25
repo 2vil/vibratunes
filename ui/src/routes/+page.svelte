@@ -6,6 +6,7 @@
   import {
     ArrowUpBigIcon,
     DashboardSquareEditIcon,
+    Download04Icon,
     IterationCcwIcon,
     MusicNote01Icon,
     NoInternetIcon,
@@ -542,9 +543,20 @@
 		     any closer than gap-12 and a heading reads as the caption of the row above it. -->
     <div class="content-in flex flex-col gap-12">
       {#if offlineStale && home?.sections.length}
-        <div class="-mb-6 flex items-center gap-2 text-xs text-muted-foreground">
-          <HugeiconsIcon icon={NoInternetIcon} class="h-4 w-4" />
-          <span>{t("home.offline_stale")}</span>
+        <div class="-mb-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          <div class="flex items-center gap-2">
+            <HugeiconsIcon icon={NoInternetIcon} class="h-4 w-4 shrink-0" />
+            <span>{t("home.offline_stale")}</span>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            class="h-7 gap-1.5 text-xs"
+            onclick={() => goto("/library?tab=local")}
+          >
+            <HugeiconsIcon icon={Download04Icon} class="h-3.5 w-3.5" />
+            {t("errors.open_downloads")}
+          </Button>
         </div>
       {/if}
       {#each visible as block (block.id)}

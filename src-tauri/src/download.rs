@@ -1705,18 +1705,22 @@ fn lyrics_to_lrc(l: &crate::lyrics::Lyrics) -> Option<String> {
         return None;
     }
     if l.synced {
-        let lrc = l
-            .lines
-            .iter()
-            .filter_map(|line| {
-                let ms = line.time_ms?;
-                let min = ms / 60_000;
-                let sec = (ms % 60_000) / 1_000;
-                let centis = (ms % 1_000) / 10;
-                Some(format!("[{:02}:{:02}.{:02}] {}", min, sec, centis, line.text))
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
+        let has_words = l.lines.iter().any(|line| line.words.as_ref().is_some_and(|w| !w.is_empty()));
+        let lrc = if has_words {
+            crate::lyrics::to_elrc(&l.lines)
+        } else {
+            l.lines
+                .iter()
+                .filter_map(|line| {
+                    let ms = line.time_ms?;
+                    let min = ms / 60_000;
+                    let sec = (ms % 60_000) / 1_000;
+                    let centis = (ms % 1_000) / 10;
+                    Some(format!("[{:02}:{:02}.{:02}] {}", min, sec, centis, line.text))
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
         if lrc.trim().is_empty() {
             None
         } else {
