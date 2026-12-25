@@ -1,8 +1,9 @@
 name: Checks
 
-# Five jobs, cheapest first: `rustfmt` (formatting only, on purpose), `ui` (svelte-check), `test`
-# (cargo test on Linux), `windows` (the release link and the import-table check) and `macos` (the
-# karaoke crate on Apple Silicon). The Linux GPU path has its own workflow, karaoke-gpu-linux.yml.
+# Four jobs, cheapest first: `rustfmt` (formatting only, on purpose), `ui` (svelte-check), `test`
+# (cargo test on Linux) and `windows` (the release link and the import-table check). The karaoke
+# crate's Apple Silicon and Linux GPU paths have their own workflows, karaoke-macos.yml and
+# karaoke-gpu-linux.yml.
 #
 # WHY THE rustfmt JOB EXISTS: PR #13 ran `cargo fmt` against a repo that had no `rustfmt.toml`, so
 # rustfmt's defaults reformatted 21 files the change never touched and buried ~900 lines of real

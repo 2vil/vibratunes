@@ -84,6 +84,7 @@
   import { initZoom } from "$lib/zoom.svelte";
   import { initShortcuts } from "$lib/shortcuts";
   import { initErrorLog } from "$lib/errlog";
+  import { moveLyricDrafts } from "$lib/api";
   import {
     updateState,
     availableMessage,
@@ -255,6 +256,7 @@
     // First: it reveals the window (see initWin).
     const teardownWin = initWin();
     checkForUpdatesQuiet();
+    void moveLyricDrafts();
     // Repeat while the app stays open: ✕ hides to tray by default, so this component can stay
     // mounted for days and a mount-only check would never see a release published in between.
     const updateTimer = setInterval(checkForUpdatesQuiet, QUIET_INTERVAL_MS);
@@ -333,7 +335,8 @@
 />
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
-<ModeWatcher />
+<!-- The key is the package's default, named because webprefs.ts carries it. -->
+<ModeWatcher modeStorageKey="mode-watcher-mode" />
 
 <!-- The mini player is the whole window when it is the window: no titlebar, no sidebar, no routes,
      and no toasts (a banner would cover most of a 560x180 widget). -->

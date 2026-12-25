@@ -89,6 +89,7 @@
     openDownloadPage,
     recheckForUpdates,
   } from "$lib/updater.svelte";
+  import { nativeState, switchToNative } from "$lib/native.svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { CONTENT_COUNTRIES, countryLabel } from "$lib/countries";
   import {
@@ -442,16 +443,10 @@
   let returnToSettings = false;
 
   function refreshDraftCount() {
-    try {
-      const entries: [string, string | null][] = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k) entries.push([k, localStorage.getItem(k)]);
-      }
-      draftCount = listDrafts(entries).length;
-    } catch {
-      draftCount = 0;
-    }
+    api
+      .lyricDrafts()
+      .then((entries) => (draftCount = listDrafts(entries).length))
+      .catch(() => (draftCount = 0));
   }
 
   function openDraftsDialog() {
@@ -2492,6 +2487,18 @@
         : t("settings.about.check_updates")}
     </Button>
   {/if}
+{/snippet}
+
+{#snippet nativeButton()}
+	<Button size="sm" onclick={switchToNative} disabled={nativeState.progress !== null || updateState.installing}>
+		{nativeState.offer?.canSwitch ? t('try_native.try') : t('try_native.download')}
+	</Button>
+{/snippet}
+
+{#snippet nativeAlert()}
+	<Alert variant="destructive">
+		<AlertDescription>{nativeState.error}</AlertDescription>
+	</Alert>
 {/snippet}
 
 {#snippet updateAlert()}
