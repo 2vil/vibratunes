@@ -136,7 +136,7 @@ async fn fetch(dir: &Path, kind: Kind) -> Result<bool, String> {
     let url = format!("{}/v1/ai/{}", crate::lyrics::limusic_root(), kind.file());
     let mut req = crate::http::client()
         .get(&url)
-        .header(reqwest::header::USER_AGENT, concat!("Limusic/", env!("CARGO_PKG_VERSION")))
+        .header(reqwest::header::USER_AGENT, concat!("Vibratunes/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(60));
     if let Some(b) = have.as_deref().filter(|b| AiFile::decode(kind as u8, b).is_some()) {
         req = req.header(reqwest::header::IF_NONE_MATCH, etag(b));

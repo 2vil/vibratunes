@@ -114,17 +114,17 @@ jobs:
 
       # The artifact's zip drops the executable bit: testers chmod +x it, as with any AppImage.
       - name: AppImage
-        run: native/packaging/linux/appimage.sh target/release limusic-native-x86_64.AppImage
+        run: native/packaging/linux/appimage.sh target/release vibratunes-native-x86_64.AppImage
 
       # Through the image's AppRun, as the classic app tests a download (D119): it must print the
       # version. Extracted, as runners have no FUSE.
       - name: AppImage self-check
-        run: APPIMAGE_EXTRACT_AND_RUN=1 ./limusic-native-x86_64.AppImage --self-check
+        run: APPIMAGE_EXTRACT_AND_RUN=1 ./vibratunes-native-x86_64.AppImage --self-check
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: limusic-native-linux
-          path: limusic-native-x86_64.AppImage
+          name: vibratunes-native-linux
+          path: vibratunes-native-x86_64.AppImage
           retention-days: 14
 
       # The same two binaries, installed by the system's package manager with what they load (D129).
@@ -133,14 +133,14 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: limusic-native-linux-deb
-          path: packages/limusic-native-x86_64.deb
+          name: vibratunes-native-linux-deb
+          path: packages/vibratunes-native-x86_64.deb
           retention-days: 14
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: limusic-native-linux-rpm
-          path: packages/limusic-native-x86_64.rpm
+          name: vibratunes-native-linux-rpm
+          path: packages/vibratunes-native-x86_64.rpm
           retention-days: 14
 
   windows:
@@ -234,7 +234,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: limusic-native-windows
+          name: vibratunes-native-windows
           path: limusic-native/
           retention-days: 14
 
@@ -248,7 +248,7 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: limusic-native-windows
+          name: vibratunes-native-windows
           path: build
 
       - name: NSIS
@@ -265,13 +265,13 @@ jobs:
           set -euo pipefail
           VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' native/Cargo.toml | head -1)"
           makensis -V2 -DVERSION="$VERSION" -DSRC="$PWD/build" -DICON="$PWD/assets/icons/icon.ico" \
-            -DOUT="$PWD/limusic-native-setup.exe" native/packaging/windows/installer.nsi
-          ls -l limusic-native-setup.exe
+            -DOUT="$PWD/vibratunes-native-setup.exe" native/packaging/windows/installer.nsi
+          ls -l vibratunes-native-setup.exe
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: limusic-native-windows-setup
-          path: limusic-native-setup.exe
+          name: vibratunes-native-windows-setup
+          path: vibratunes-native-setup.exe
           retention-days: 14
 
   # The new app retires the classic one on Windows (native/src/takeover.rs), against the real 1.5.0
@@ -285,9 +285,9 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: limusic-native-windows-setup
+          name: vibratunes-native-windows-setup
           path: setup
 
       - name: Take over from 1.5.0
         shell: pwsh
-        run: ./native/packaging/windows/test-takeover.ps1 -Setup setup/limusic-native-setup.exe
+        run: ./native/packaging/windows/test-takeover.ps1 -Setup setup/vibratunes-native-setup.exe

@@ -338,7 +338,7 @@ fn profile_dir() -> Option<PathBuf> {
     if cfg!(target_os = "macos") {
         return None;
     }
-    let dir = dirs::data_local_dir()?.join("com.limusic.desktop");
+    let dir = dirs::data_local_dir()?.join("com.vibratunes.app");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
 }
@@ -454,7 +454,7 @@ fn webkit_env() {
 fn edit_menu() -> muda::Menu {
     use muda::{Menu, PredefinedMenuItem as P, Submenu};
     let menu = Menu::new();
-    let app = Submenu::with_items("Limusic", true, &[&P::quit(None)]);
+    let app = Submenu::with_items("Vibratunes", true, &[&P::quit(None)]);
     let edit = Submenu::with_items(
         "Edit",
         true,

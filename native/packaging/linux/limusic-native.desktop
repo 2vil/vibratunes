@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Limusic
+Name=Vibratunes
 GenericName=Music Player
 Comment=Desktop YouTube Music client
 Exec=limusic-native %u
 Icon=limusic-native
 Terminal=false
 Categories=AudioVideo;Audio;Player;
-MimeType=x-scheme-handler/limusic;
+MimeType=x-scheme-handler/vibratunes;x-scheme-handler/limusic;
 StartupWMClass=limusic-native

@@ -94,12 +94,12 @@ jobs:
         run: cargo build --release
 
       # dylibbundler asks on stdin when it cannot find a library and spins on EOF: the timeout ends it.
-      - name: Limusic.app
+      - name: Vibratunes.app
         timeout-minutes: 10
         run: native/packaging/macos/bundle.sh target/release macos
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: limusic-native-macos
+          name: vibratunes-native-macos
           path: macos/
           retention-days: 14

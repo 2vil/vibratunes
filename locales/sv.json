@@ -679,7 +679,7 @@
 			"scrobbling": "",
 			"scrobbling_hint": "",
 			"devices": "",
-			"devices_hint": "Kontrollera detta skrivbord från Limusic på din telefon.",
+			"devices_hint": "Kontrollera detta skrivbord från Vibratunes på din telefon.",
 			"themes": "",
 			"themes_hint": "",
 			"playback": "",
@@ -1229,7 +1229,7 @@
 			"zoom_in": "",
 			"zoom_out": "",
 			"reset_zoom": "",
-			"quit_app": "Stänga Limusic",
+			"quit_app": "Stänga Vibratunes",
 			"show_this_list": ""
 		},
 		"tempo_pitch": {
@@ -1891,7 +1891,7 @@
 	},
 	"team": {
 		"title": "",
-		"subtitle": "Vem granskar Limusic Lyrics",
+		"subtitle": "Vem granskar Vibratunes Lyrics",
 		"search": "",
 		"staff": "",
 		"top": "",

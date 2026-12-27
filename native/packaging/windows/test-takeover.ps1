@@ -7,7 +7,7 @@
   For a throwaway machine (native.yml's windows-takeover job): it writes to the current user's
   registry, desktop and Start menu. The classic setup is the real one from the 1.5.0 release.
 
-  Usage: native\packaging\windows\test-takeover.ps1 -Setup limusic-native-setup.exe
+  Usage: native\packaging\windows\test-takeover.ps1 -Setup vibratunes-native-setup.exe
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$Setup)
@@ -38,7 +38,7 @@ function LinkCommand { return (Get-ItemProperty 'HKCU:\Software\Classes\limusic\
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\limusic'
 $old = "$env:LOCALAPPDATA\limusic\limusic-app.exe"
-$new = "$env:LOCALAPPDATA\Programs\Limusic Native\limusic-native.exe"
+$new = "$env:LOCALAPPDATA\Programs\Vibratunes Native\limusic-native.exe"
 $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'limusic.lnk'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'limusic.lnk'
 $pin = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\My music.lnk"

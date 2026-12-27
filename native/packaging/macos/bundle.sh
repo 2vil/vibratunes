@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Limusic.app from a release build, with libmpv and everything it links inside, so it runs
+# Vibratunes.app from a release build, with libmpv and everything it links inside, so it runs
 # without Homebrew (native/DECISIONS.md D87). Writes the .dmg testers download and the .app.tar.gz
 # the updater swaps in whole. The regular app is bundled the same way in
 # .github/workflows/macos-release.yml: its comments give the why of every step and every guard here.
@@ -7,7 +7,7 @@
 #   native/packaging/macos/bundle.sh <folder holding limusic-native and limusic-login> <out folder>
 #
 # Run lavfilter.sh first. Needs Homebrew's mpv and dylibbundler, and Xcode's command line tools.
-# Writes <out>/Limusic-Native.dmg and <out>/Limusic-Native.app.tar.gz.
+# Writes <out>/Vibratunes-Native.dmg and <out>/Vibratunes-Native.app.tar.gz.
 #
 # The libraries inside are Homebrew's, built for the runner's macOS (macos-15), so that is the floor:
 # LSMinimumSystemVersion in Info.plist moves with the runner.
@@ -24,7 +24,7 @@ VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$ROOT/native/Cargo.toml" | head
 [ -n "$VERSION" ] || { echo "::error::no version in native/Cargo.toml"; exit 1; }
 
 work="$(mktemp -d)"
-APP="$work/Limusic.app"
+APP="$work/Vibratunes.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/limusic-native" "$BIN/limusic-login" "$APP/Contents/MacOS/"
 cp "$ROOT/assets/icons/icon.icns" "$APP/Contents/Resources/icon.icns"
@@ -112,17 +112,17 @@ done)"
 [ -z "$LEAKS" ] || { echo "::error::the bundle links libraries outside itself:"; echo "$LEAKS"; exit 1; }
 
 # The updater's archive, and the same bundle unpacked from it must still verify.
-TAR="$OUT/Limusic-Native.app.tar.gz"
-(cd "$work" && COPYFILE_DISABLE=1 tar -czf "$TAR" "Limusic.app")
+TAR="$OUT/Vibratunes-Native.app.tar.gz"
+(cd "$work" && COPYFILE_DISABLE=1 tar -czf "$TAR" "Vibratunes.app")
 mkdir "$work/roundtrip"
 tar -xzf "$TAR" -C "$work/roundtrip"
-codesign --verify --deep --strict "$work/roundtrip/Limusic.app"
-test -x "$work/roundtrip/Limusic.app/Contents/MacOS/limusic-native"
+codesign --verify --deep --strict "$work/roundtrip/Vibratunes.app"
+test -x "$work/roundtrip/Vibratunes.app/Contents/MacOS/limusic-native"
 
 # What testers download: the app beside a link to Applications.
 mkdir "$work/dmg"
-ditto "$APP" "$work/dmg/Limusic.app"
+ditto "$APP" "$work/dmg/Vibratunes.app"
 ln -s /Applications "$work/dmg/Applications"
-hdiutil create -volname Limusic -srcfolder "$work/dmg" -ov -format UDZO "$OUT/Limusic-Native.dmg"
+hdiutil create -volname Vibratunes -srcfolder "$work/dmg" -ov -format UDZO "$OUT/Vibratunes-Native.dmg"
 rm -rf "$work"
 ls -l "$OUT"

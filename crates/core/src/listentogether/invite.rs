@@ -26,8 +26,8 @@ pub fn make(server: &str, code: &str) -> String {
 }
 
 /// The room as a link, because chat apps only make https clickable: limusic.app/listen/ shows the
-/// invite and hands it to `limusic://listen/<invite>`. The invite rides in the fragment, so it
-/// never reaches a server.
+/// invite and hands it to `limusic://listen/<invite>` upstream and `vibratunes://listen/<invite>`
+/// in this fork. The invite rides in the fragment, so it never reaches a server.
 pub fn make_link(server: &str, code: &str) -> String {
     if code.is_empty() {
         return String::new();
@@ -35,22 +35,31 @@ pub fn make_link(server: &str, code: &str) -> String {
     format!("https://limusic.app/listen/#{}", encode_uri(&make(server, code)))
 }
 
-/// The invite in a room link, or `None` for anything that is not one.
+/// The invite in a room link, or `None` for anything that is not one. Both schemes and hosts
+/// open: `limusic://` and `limusic.app` from classic invites, `vibratunes://` and
+/// `vibratunes.app` this fork's.
 pub fn parse_link(raw: &str) -> Option<Invite> {
     let s = raw.trim();
     let lower = s.to_ascii_lowercase();
-    let rest = if lower.starts_with("limusic://listen/") {
-        let rest = &s["limusic://listen/".len()..];
+    let scheme =
+        ["limusic://listen/", "vibratunes://listen/"].iter().find(|p| lower.starts_with(*p));
+    let rest = if let Some(prefix) = scheme {
+        let rest = &s[prefix.len()..];
         let rest = rest.strip_suffix('/').unwrap_or(rest);
         if rest.contains(['/', '?', '#']) || rest.contains(char::is_whitespace) {
             return None;
         }
         rest
     } else {
-        let rest = ["https://limusic.app/listen/#", "https://limusic.app/listen#"]
-            .iter()
-            .find(|p| lower.starts_with(*p))
-            .map(|p| &s[p.len()..])?;
+        let rest = [
+            "https://limusic.app/listen/#",
+            "https://limusic.app/listen#",
+            "https://vibratunes.app/listen/#",
+            "https://vibratunes.app/listen#",
+        ]
+        .iter()
+        .find(|p| lower.starts_with(*p))
+        .map(|p| &s[p.len()..])?;
         if rest.contains(char::is_whitespace) {
             return None;
         }
@@ -152,6 +161,9 @@ mod tests {
         }
         assert_eq!(parse_link("  LIMUSIC://listen/k7qx2m/ "), room("", "K7QX2M"));
         assert_eq!(parse_link("https://limusic.app/listen#k7qx2m"), room("", "K7QX2M"));
+        assert_eq!(parse_link("vibratunes://listen/K7QX2M"), room("", "K7QX2M"));
+        assert_eq!(parse_link("https://vibratunes.app/listen/#K7QX2M"), room("", "K7QX2M"));
+        assert_eq!(parse_link("https://vibratunes.app/listen#k7qx2m"), room("", "K7QX2M"));
         for bad in [
             "",
             "K7QX2M",
@@ -163,6 +175,7 @@ mod tests {
             "limusic://listen",
             "limusic://listen/a/b",
             "limusic://listen/%E0%A4%A",
+            "vibratunes://listen/a/b",
             "https://limusic.app/listen/#https://limusic.app/listen/%23K7QX2M",
         ] {
             assert_eq!(parse_link(bad), None, "{bad}");

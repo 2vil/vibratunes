@@ -10,7 +10,6 @@
 //! keep their timing.
 
 use std::cell::RefCell;
-use std::f32::consts::{PI, TAU};
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
@@ -386,77 +385,37 @@ pub fn pop(p: f32) -> f32 {
     }
 }
 
-/// The loader (`LimusicLoader.svelte`), `side` px square in `color`: the logo's rind as an arc
-/// turning once every 1.1 s while it swells from 60 to 300 of its 503 and back over 1.8 s, round
-/// the note, whose outline traces itself, fills, then fades over the same 1.8 s. Painted as paths,
-/// which GPUI places to a fraction of a pixel, so nothing steps (D25). Its cycle starts at `since`;
-/// whoever draws it keeps frames coming. Under reduced motion it stands still, as the web's does.
+/// The loader (`VibratunesLoader.svelte`), `side` px square in `color`: the app logo's three
+/// waveform strokes, each traced left to right, one after the other, then faded out over a 1.8 s
+/// cycle. Painted as paths, which GPUI places to a fraction of a pixel, so nothing steps (D25).
+/// Its cycle starts at `since`; whoever draws it keeps frames coming. Under reduced motion it
+/// stands still, as the web's does.
 pub fn loader(since: Instant, side: f32, color: gpui::Hsla, still: bool) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |b, _, window, _| {
-            let ease = curve(0.42, 0., 0.58, 1.); // CSS's `ease-in-out`, per keyframe leg
-            let leg =
-                |c: f32, from: f32, to: f32| ease.sample(((c - from) / (to - from)).clamp(0., 1.));
+            let ease = curve(0.42, 0., 0.58, 1.);
             let s = since.elapsed().as_secs_f32();
             let c = (s / 1.8).fract();
             let k = side / 200.;
             let at = |(x, y): (f32, f32)| point(b.origin.x + px(x * k), b.origin.y + px(y * k));
-
-            // The rind: r 80, an 18 wide stroke with round ends, as one filled outline.
-            let swell = match (still, c < 0.5) {
-                (true, _) => 1.,
-                (_, true) => leg(c, 0., 0.5),
-                _ => 1. - leg(c, 0.5, 1.),
-            };
-            let from = if still { 0. } else { (s / 1.1).fract() * TAU };
-            let to = from + (60. + 240. * swell) / 80.;
-            let polar = |r: f32, a: f32| (100. + r * a.cos(), 100. + r * a.sin());
-            let n = ((to - from) / 0.08).ceil() as usize;
-            let mut rind: Vec<_> =
-                (0..=n).map(|i| polar(89., lerp(from, to, i as f32 / n as f32))).collect();
-            // Round the end from outside to inside through its tip; `dir` -1 rounds the start.
-            let cap = |rind: &mut Vec<(f32, f32)>, a: f32, dir: f32| {
-                let (x, y) = polar(80., a);
-                for j in 1..8 {
-                    let phi = PI * j as f32 / 8.;
-                    let (out, ahead) = (dir * phi.cos(), dir * phi.sin());
-                    rind.push((
-                        x + 9. * (out * a.cos() - ahead * a.sin()),
-                        y + 9. * (out * a.sin() + ahead * a.cos()),
-                    ));
+            for (i, (points, length)) in waves().iter().enumerate() {
+                let width = WAVES[i].1;
+                let start = i as f32 * 0.12;
+                let (traced, alpha) = if still {
+                    (1., 1.)
+                } else {
+                    let traced = ease.sample(((c - start) / 0.55).clamp(0., 1.));
+                    let gone = 1. - ((c - (0.78 + i as f32 * 0.04)) / 0.18).clamp(0., 1.);
+                    (traced, gone)
+                };
+                if traced <= 0. || alpha <= 0. {
+                    continue;
                 }
-            };
-            cap(&mut rind, to, 1.);
-            rind.extend((0..=n).rev().map(|i| polar(71., lerp(from, to, i as f32 / n as f32))));
-            cap(&mut rind, from, -1.);
-            let mut path = PathBuilder::fill();
-            path.add_polygon(&rind.into_iter().map(at).collect::<Vec<_>>(), true);
-            if let Ok(path) = path.build() {
-                window.paint_path(path, color);
-            }
-
-            // The note: its outline traced over the first 40%, filled from 30% to 48%, both
-            // faded from 75%.
-            let (outline, length) = note();
-            let (traced, filled, lined) = if still {
-                (1., 1., 1.)
-            } else {
-                let gone = 1. - leg(c, 0.75, 1.);
-                (leg(c, 0., 0.4), leg(c, 0.3, 0.48).min(gone), gone)
-            };
-            if filled > 0. {
-                let mut path = PathBuilder::fill();
-                path.add_polygon(&outline.iter().copied().map(at).collect::<Vec<_>>(), true);
-                if let Ok(path) = path.build() {
-                    window.paint_path(path, color.opacity(filled));
-                }
-            }
-            if traced > 0. && lined > 0. {
-                let mut path = PathBuilder::stroke(px(9. * 0.66 * k));
-                path.move_to(at(outline[0]));
-                let mut left = traced * length;
-                for w in outline.windows(2) {
+                let mut path = PathBuilder::stroke(px(width * k));
+                path.move_to(at(points[0]));
+                let mut left = traced * *length;
+                for w in points.windows(2) {
                     let d = dist(w[0], w[1]);
                     let f = (left / d).min(1.);
                     path.line_to(at((lerp(w[0].0, w[1].0, f), lerp(w[0].1, w[1].1, f))));
@@ -466,7 +425,7 @@ pub fn loader(since: Instant, side: f32, color: gpui::Hsla, still: bool) -> impl
                     }
                 }
                 if let Ok(path) = path.build() {
-                    window.paint_path(path, color.opacity(lined));
+                    window.paint_path(path, color.opacity(alpha));
                 }
             }
         },
@@ -479,24 +438,36 @@ fn dist(a: (f32, f32), b: (f32, f32)) -> f32 {
     (b.0 - a.0).hypot(b.1 - a.1)
 }
 
-/// The note in the logo's 200x200 viewport.
-const NOTE_PATH: &str = "M116.513 114.139C115.69 118.653 113.869 122.903 111.196 126.545C108.522 130.187 105.071 133.121 101.12 135.109C97.1688 137.098 92.8279 138.086 88.4464 137.994C84.0648 137.902 79.7649 136.734 75.8926 134.581C72.0202 132.429 68.6834 129.354 66.1507 125.603C63.6179 121.851 61.9598 117.529 61.3098 112.983C60.6598 108.438 61.0359 103.795 62.408 99.4298C63.7801 95.0643 66.1099 91.0975 69.2099 87.8484C74.4593 82.3408 81.5795 79.2458 89.0045 79.2441C94.2541 79.2441 98.1038 80.4187 103.003 83.1351C103.003 83.1351 104.053 83.7959 104.753 84.3832C104.053 81.8136 103.157 74.8685 103.003 71.9025C102.863 66.9239 102.805 61.9432 102.828 56.9625V34.9011C102.828 31.0835 105.852 28 109.583 28C110.304 28 111.025 28.1175 111.718 28.3524L143.72 40.7523C146.841 41.8168 147.898 42.4409 148.934 43.3439C149.97 44.2395 150.74 45.3261 151.244 46.6182C151.755 47.9103 152 49.129 152 52.4988V61.015C152 64.8179 148.899 67.9161 145.175 67.9161C144.45 67.9144 143.73 67.793 143.041 67.5563L133.388 64.2747L132.331 63.9076C129.273 62.8798 128.006 62.4393 126.816 61.9988C125.594 61.5537 124.393 61.0465 123.218 60.4791C122.713 60.2349 122.216 59.9729 121.727 59.6935C121.041 59.3264 120.068 58.7832 118.08 57.7627L117.002 57.2194L117.079 108.61C117.079 110.482 116.883 112.333 116.506 114.139H116.513Z";
+/// The three strokes of the Vibratunes logo (`assets/icons/LogoMark.svg`) in its 200x200
+/// viewport, with their stroke widths.
+const WAVES: [(&str, f32); 3] = [
+    (
+        "M24 75C43 75 53 49 69 49C84 49 87 126 100 152C113 126 116 49 131 49C147 49 157 75 176 75",
+        15.,
+    ),
+    (
+        "M24 104C43 104 52 84 64 84C78 84 86 145 100 170C114 145 122 84 136 84C148 84 157 104 176 104",
+        9.,
+    ),
+    (
+        "M38 36C58 36 72 50 84 74L100 106L116 74C128 50 142 36 162 36",
+        11.,
+    ),
+];
 
-/// The logo's note as a closed polyline in the loader's 200 box, where
-/// it sits at two thirds of its size on the centre, and that polyline's length.
-fn note() -> &'static (Vec<(f32, f32)>, f32) {
-    static NOTE: LazyLock<(Vec<(f32, f32)>, f32)> = LazyLock::new(|| {
-        let pts: Vec<_> = flatten(NOTE_PATH)
-            .into_iter()
-            .map(|(x, y)| (100. + 0.66 * (x - 106.5), 100. + 0.66 * (y - 83.)))
-            .collect();
-        let length = pts.windows(2).map(|w| dist(w[0], w[1])).sum();
-        (pts, length)
+/// Each logo stroke flattened to a polyline and its length.
+fn waves() -> &'static [(Vec<(f32, f32)>, f32); 3] {
+    static WAVES_PATHS: LazyLock<[(Vec<(f32, f32)>, f32); 3]> = LazyLock::new(|| {
+        WAVES.map(|(d, _)| {
+            let pts = flatten(d);
+            let length = pts.windows(2).map(|w| dist(w[0], w[1])).sum();
+            (pts, length)
+        })
     });
-    &NOTE
+    &WAVES_PATHS
 }
 
-/// An SVG path's absolute M, L, H, V, C and Z (all the logo's note uses) as one polyline, each
+/// An SVG path's absolute M, L, H, V, C and Z (all the logo's strokes use) as one polyline, each
 /// curve cut in 8.
 fn flatten(d: &str) -> Vec<(f32, f32)> {
     let cmds: Vec<usize> =

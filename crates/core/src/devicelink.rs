@@ -219,7 +219,7 @@ impl LinkSession {
             cmd_tx,
             gen: AtomicU64::new(0),
             claim_gen: AtomicU64::new(0),
-            name: if name.is_empty() { "Limusic desktop".into() } else { name },
+            name: if name.is_empty() { "Vibratunes desktop".into() } else { name },
             sync: Mutex::default(),
         });
         if s.linked() {

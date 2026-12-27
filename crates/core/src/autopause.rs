@@ -63,10 +63,12 @@ fn poll_once(
     state.on_external_audio(!playing.is_empty());
 }
 
-/// Limusic's own media session (souvlaki) is in the same list and must never pause us.
+/// Vibratunes' own media session (souvlaki) is in the same list and must never pause us.
 #[cfg(any(windows, target_os = "linux"))]
 fn is_own(id: &str) -> bool {
-    id.to_ascii_lowercase().contains("limusic")
+    // The MPRIS bus name is `vibratunes`; `limusic` stays recognised for older copies.
+    let id = id.to_ascii_lowercase();
+    id.contains("vibratunes") || id.contains("limusic")
 }
 
 #[cfg(windows)]
@@ -190,7 +192,7 @@ mod linux_watcher {
         let mut apps = BTreeSet::new();
         for name in &names {
             let Some(id) = player_id(name) else { continue };
-            // playerctld mirrors whichever player was active last, and that can be Limusic itself,
+            // playerctld mirrors whichever player was active last, and that can be Vibratunes itself,
             // so counting it would let the music pause itself.
             if id == "playerctld" || is_own(&id) {
                 continue;

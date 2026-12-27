@@ -247,8 +247,8 @@ fn init_logging(dir: &Path) {
                 .into()
         })
     };
-    let path = dir.join("limusic-native.log");
-    let _ = std::fs::rename(&path, dir.join("limusic-native.log.1"));
+    let path = dir.join("vibratunes-native.log");
+    let _ = std::fs::rename(&path, dir.join("vibratunes-native.log.1"));
     let file = std::fs::File::create(&path).ok().map(std::sync::Mutex::new);
     let file_layer = file.map(|f| {
         tracing_subscriber::fmt::layer().with_ansi(false).with_writer(f).with_filter(filter())

@@ -110,7 +110,7 @@ fn webview_files(data_dir: &Path) -> Vec<PathBuf> {
             // profile, so a test's folder has none.
             let Some(library) = data_dir.ancestors().nth(2) else { return vec![] };
             let mut found = vec![];
-            let mut dirs = vec![(library.join("WebKit/com.limusic.desktop"), 0)];
+            let mut dirs = vec![(library.join("WebKit/com.vibratunes.app"), 0)];
             while let Some((dir, depth)) = dirs.pop() {
                 for path in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path())
                 {

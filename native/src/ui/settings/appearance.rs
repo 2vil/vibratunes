@@ -496,7 +496,7 @@ impl Settings {
         cx.notify();
     }
 
-    /// The icon the app wears (#173): Limusic's, or a picture of the user's.
+    /// The icon the app wears (#173): Vibratunes', or a picture of the user's.
     fn app_icon(&self, window: &mut Window, cx: &mut Context<Self>) -> Row {
         let on = appicon::picked().is_some();
         let undo =
@@ -531,7 +531,7 @@ impl Settings {
         )
     }
 
-    /// Wear the picture at `path`, or with `None` Limusic's own icon again, or say why not.
+    /// Wear the picture at `path`, or with `None` Vibratunes' own icon again, or say why not.
     fn set_icon(&self, path: Option<PathBuf>, cx: &mut Context<Self>) {
         let st = self.state.clone();
         let done = cx.background_spawn(async move { appicon::choose(path.as_deref(), &st.db) });
