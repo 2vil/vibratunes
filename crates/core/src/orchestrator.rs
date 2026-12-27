@@ -229,6 +229,13 @@ impl Orchestrator {
         }
     }
 
+    /// Re-point the InnerTube transport at a new proxy (`None` = direct). The embedded WireGuard
+    /// tunnel ([`crate::tunnel`]) toggles this at runtime; the swap is shared, so it reaches every
+    /// clone of `it` - requests already in flight keep the client they were built on.
+    pub fn set_proxy(&self, proxy: Option<&str>) -> Result<(), innertube::Error> {
+        self.it.set_proxy(proxy)
+    }
+
     /// `video_id`'s stream hosts said nothing. `true` when it is the only such song since one
     /// answered.
     fn first_silent(&self, video_id: &str) -> bool {

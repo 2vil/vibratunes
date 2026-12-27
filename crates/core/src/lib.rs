@@ -51,6 +51,7 @@ pub mod shortcuts;
 pub mod spotify;
 pub mod state;
 pub mod stats;
+pub mod tunnel;
 pub mod v8thread;
 pub mod videoproxy;
 pub mod watchtime;
