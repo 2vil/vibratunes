@@ -178,6 +178,6 @@ mod tests {
         let us = search_text("US");
         assert!(us.contains("états-unis"));
         assert!(us.contains("united states"));
-        assert!(us.contains(" us"));
+        assert!(us.starts_with("us "));
     }
 }

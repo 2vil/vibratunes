@@ -650,6 +650,8 @@ Windows and macOS are under [Platforms](#platforms).
 - [x] Own view: rail with a gliding pill, search across every row, centred fading dialogs
       (eb4c2594, D49)
 - [x] General: language, history, play on startup, stream clients
+- [x] General: content country, a searchable picker over Android's 109 countries; `gl` follows the
+      UI language until one is picked, and the pick rides in backups (3e4ced18)
 - [x] Appearance: theme presets, mode, accent swatches and colour picker, tint, roundness,
       interface and heading fonts, player layout, tabbed, live preview, reset (8f1a9203)
 - [x] Playback: every switch, crossfade length, blocked artists, word lyrics (dcf6f9f5, eb4c2594)

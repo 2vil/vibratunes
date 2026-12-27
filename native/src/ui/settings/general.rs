@@ -173,6 +173,9 @@ impl Settings {
                     let _ = view.update(cx, |this, cx| {
                         this.lang_open = !this.lang_open;
                         if this.lang_open {
+                            // Only one General picker open at a time.
+                            this.country_open = false;
+                            this.country_query.update(cx, |s, cx| s.set_value("", window, cx));
                             this.lang_query.update(cx, |s, cx| s.focus(window, cx));
                         }
                         cx.notify();
@@ -402,9 +405,7 @@ impl Settings {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(
-                        widgets::icon("Flag02Icon").size_4().flex_none().text_color(muted),
-                    )
+                    .child(widgets::icon("Flag02Icon").size_4().flex_none().text_color(muted))
                     .child(div().flex_1().min_w_0().truncate().text_sm().child(label))
                     .child(
                         widgets::icon("ArrowDown01Icon")
@@ -493,8 +494,8 @@ impl Settings {
                         )
                         .child(div().flex_1().min_w_0().truncate().child(label))
                         .on_click(move |_, window, cx| {
-                            let _ =
-                                view.update(cx, |this, cx| this.set_content_country(code, window, cx));
+                            let _ = view
+                                .update(cx, |this, cx| this.set_content_country(code, window, cx));
                         });
                     h.track(el).into_any_element()
                 })
@@ -558,7 +559,14 @@ impl Settings {
         // With no explicit content country picked, the catalogue follows the UI language
         // (fr → FR), like Android's default content country. An explicit pick survives language
         // changes.
-        if self.state.db.get_setting("content_country").is_none() {
+        if self
+            .state
+            .db
+            .get_setting("content_country")
+            .as_deref()
+            .and_then(limusic_core::state::valid_content_country)
+            .is_none()
+        {
             self.state.it.set_content_country(limusic_core::state::country_for_locale(id));
         }
         i18n::init(Some(id));
