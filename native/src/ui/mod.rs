@@ -73,6 +73,7 @@ mod toast;
 mod together;
 mod topbar;
 mod tracks;
+mod tunnel;
 mod updates;
 mod video;
 mod wave;
@@ -177,6 +178,7 @@ pub fn open(state: Arc<AppState>, mut rx: UnboundedReceiver<Msg>, cx: &mut App) 
     equalizer::init(cx);
     karaoke::init(&state, cx);
     topbar::init(&state, cx);
+    tunnel::init(&state, cx);
     updates::init(&state, cx);
     backup::init(&state, cx);
     bell::init(&state, &library, cx);
@@ -300,6 +302,7 @@ pub fn open(state: Arc<AppState>, mut rx: UnboundedReceiver<Msg>, cx: &mut App) 
                     linked::on_event(&name, &v, cx);
                     sleep::on_event(&name, &v, cx);
                     output::on_event(&name, cx);
+                    tunnel::on_event(&name, &v, cx);
                     karaoke::on_event(&name, &v, cx);
                     topbar::on_event(&name, &v, cx);
                     import::on_event(&name, &v, cx);

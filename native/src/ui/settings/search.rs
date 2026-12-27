@@ -507,7 +507,11 @@ const TABLE: &[(Tab, Option<&str>, &[R])] = &[
     (
         Tab::Data,
         Some("settings.sections.network"),
-        &[("settings.general.proxy", Some("settings.general.proxy_hint"), None)],
+        &[
+            ("settings.general.proxy", Some("settings.general.proxy_hint"), None),
+            ("settings.general.tunnel_title", Some("settings.general.tunnel_tooltip"), None),
+            ("settings.general.tunnel_config", Some("settings.general.tunnel_config_none"), None),
+        ],
     ),
     (
         Tab::Data,
