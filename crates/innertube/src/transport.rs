@@ -1161,16 +1161,16 @@ mod tests {
         let clients = crate::clients::Clients::bundled();
         let web = clients.get(crate::clients::METADATA_CLIENT).unwrap();
         let it = InnerTube::new(Session::default(), None).unwrap();
-        assert_eq!(it.context_for(web).client.gl.as_deref(), Some("US"));
+        assert_eq!(it.context_for(web).client.gl, "US");
 
         it.set_content_country("fr");
-        assert_eq!(it.context_for(web).client.gl.as_deref(), Some("FR"));
+        assert_eq!(it.context_for(web).client.gl, "FR");
 
         for bad in ["", "USA", "F", "1A", "F!"] {
             it.set_content_country(bad);
             assert_eq!(
-                it.context_for(web).client.gl.as_deref(),
-                Some("FR"),
+                it.context_for(web).client.gl,
+                "FR",
                 "{bad:?} must not replace a valid country"
             );
         }
