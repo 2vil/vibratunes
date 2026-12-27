@@ -147,6 +147,11 @@ impl TunnelManager {
 
     fn set_status(&self, status: TunnelStatus) {
         *self.status.write().unwrap() = status.clone();
+        // The download manager caps parallel streams while the tunnel is up (its WireGuard stack
+        // chokes under load): keep that cap in step with the tunnel's state machine.
+        if let Some(state) = self.app.try_state() {
+            state.downloads.apply_tunnel_cap(matches!(status, TunnelStatus::Connected));
+        }
         // The UI mirrors the toggle's state live: one event, and its payload is the same shape
         // the manager's status returns.
         let _ = self.app.emit("tunnel-status", &status);

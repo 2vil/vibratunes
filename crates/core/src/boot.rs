@@ -252,6 +252,8 @@ pub fn build(
         lastfm,
     ));
     front.manage(state.clone());
+    // Tunnel restored at launch: cap concurrent download streams before any transfer starts.
+    state.downloads.apply_tunnel_cap(state.tunnel.is_up());
     // Before the first track, and off this thread: it checks mpv's filters on a player of its own.
     state.apply_equalizer();
 

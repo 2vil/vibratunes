@@ -613,8 +613,7 @@ async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> Option<Lyric
 /// [`get_embedded_lyrics`] already reads the audio file's tag or its `.lrc` sidecar for whatever
 /// path it returns, so downloaded lyrics show up offline as soon as the hook is wired.
 fn downloaded_file(state: &AppState, video_id: &str) -> Option<String> {
-    let _ = (state, video_id);
-    None
+    state.downloads.get_downloaded_path(video_id)
 }
 
 /// Lyrics embedded in a downloaded audio file or its `.lrc` sidecar, if the file has any.
