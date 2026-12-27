@@ -125,6 +125,12 @@ pub fn build(
     if let Some(hl) = db.get_setting("locale") {
         it.set_locale(&hl);
     }
+    // Content country: the explicit Settings pick, else derived from the UI language.
+    let country = state::effective_content_country(
+        db.get_setting("content_country").as_deref(),
+        db.get_setting("locale").as_deref(),
+    );
+    it.set_content_country(&country);
     it.set_hide_videos(db.get_setting("hide_videos").as_deref() == Some("true"));
     it.set_blocked(blocked::block_list(&db));
     let clients = Clients::bundled();

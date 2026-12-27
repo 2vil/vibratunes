@@ -151,7 +151,14 @@ const TABLE: &[(Tab, Option<&str>, &[R])] = &[
     (
         Tab::General,
         Some("settings.sections.language"),
-        &[("settings.general.language", Some("settings.general.language_hint"), None)],
+        &[
+            ("settings.general.language", Some("settings.general.language_hint"), None),
+            (
+                "settings.general.content_country",
+                Some("settings.general.content_country_hint"),
+                None,
+            ),
+        ],
     ),
     (
         Tab::General,
