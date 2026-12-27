@@ -264,6 +264,8 @@ impl Settings {
             cx.observe_global::<super::updates::Updates>(|_, cx| cx.notify()),
             // A device linked or unlinked, Match switched, and a look that came with it.
             cx.observe(&super::devices::model(cx), |_, _, cx| cx.notify()),
+            // The WireGuard tunnel's status or imported config changed.
+            cx.observe(&super::tunnel::model(cx), |_, _, cx| cx.notify()),
             cx.observe_global_in::<super::linked::Arrived>(window, |this, window, cx| {
                 this.follow_look(window, cx)
             }),

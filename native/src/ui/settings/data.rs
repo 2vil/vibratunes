@@ -13,6 +13,7 @@ use gpui_component::{ActiveTheme as _, Disableable as _};
 use limusic_core::auto_backup::{Schedule, Status};
 
 use super::super::backup::{self, Backups, Mode};
+use super::super::tunnel;
 use super::super::{motion, toast};
 use super::rows::{self, Row, Section};
 use super::Settings;
@@ -234,12 +235,41 @@ impl Settings {
             }
             rows.push(row);
         }
+        let (tunnel_status, conf_name, importing) = {
+            let t = tunnel::model(cx).read(cx);
+            (t.status.clone(), t.conf_name.clone(), t.importing)
+        };
+        let tip = t("settings.general.tunnel_tooltip");
+        let badge = div()
+            .id("tunnel-experimental")
+            .child(rows::badge(t("settings.themes.experimental"), cx))
+            .tooltip(move |window, cx| {
+                gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+            });
+        let tunnel_row = Row::new("settings.general.tunnel_title")
+            .desc(tunnel::status_text(&tunnel_status))
+            .extra(badge)
+            .control(rows::switch("tunnel-enabled", tunnel::is_on(&tunnel_status), |on, _, cx| {
+                tunnel::set_enabled(on, cx)
+            }));
+        let import =
+            rows::outline("tunnel-import", t("settings.general.tunnel_import"), |_, _, cx| {
+                tunnel::import_config(cx)
+            })
+            .disabled(importing);
+        let config_row = Row::new("settings.general.tunnel_config")
+            .desc(conf_name.unwrap_or_else(|| t("settings.general.tunnel_config_none")))
+            .control(import);
         vec![
             Section::new(
                 "settings.sections.network",
-                vec![Row::new("settings.general.proxy")
-                    .hint("settings.general.proxy_hint")
-                    .below(self.proxy_form(cx))],
+                vec![
+                    Row::new("settings.general.proxy")
+                        .hint("settings.general.proxy_hint")
+                        .below(self.proxy_form(cx)),
+                    tunnel_row,
+                    config_row,
+                ],
             ),
             Section::new("settings.sections.storage", rows),
             self.backups(window, cx),

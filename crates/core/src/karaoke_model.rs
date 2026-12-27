@@ -288,8 +288,9 @@ impl ModelManager {
                         };
 
                         emit_runtime_progress(0);
+                        let http = crate::http::client();
                         let result = karaoke::download::fetch(
-                            crate::http::client(),
+                            &http,
                             &source,
                             &runtime_part,
                             &runtime_archive,
@@ -359,8 +360,9 @@ impl ModelManager {
                                         serde_json::json!({ "model": model_key_tail, "state": "downloading", "downloaded": downloaded, "total": total_bytes_tail }),       
                                     );
                                 };
+                                let http = crate::http::client();
                                 crate::rt::block_on(karaoke::download::fetch_tail(
-                                    crate::http::client(),
+                                    &http,
                                     part_url,
                                     part_hosts,
                                     true,
@@ -402,8 +404,9 @@ impl ModelManager {
                                 let mut downloaded_bytes = tail_clone.len() as u64;
                                 let mut throttle = ProgressThrottle::new(Duration::from_millis(250));
                                 let mut fetch_closure = |start: u64, end_inclusive: u64| -> Result<Vec<u8>, karaoke::runtime::Unavailable> {
+                                    let http = crate::http::client();
                                     let res = crate::rt::block_on(karaoke::download::fetch_range(
-                                        crate::http::client(),
+                                        &http,
                                         part_clone.url,
                                         part_clone.hosts,
                                         true,
@@ -490,8 +493,9 @@ impl ModelManager {
                 );
             };
             emit_model_progress(0);
+            let http = crate::http::client();
             let result = karaoke::download::fetch(
-                crate::http::client(),
+                &http,
                 &source,
                 &part_path,
                 &final_path,
