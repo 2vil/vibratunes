@@ -550,19 +550,14 @@ impl Library {
         cx.notify();
         let st = state.clone();
         let job = limusic_core::rt::spawn(async move {
-            let client = limusic_core::pages::metadata_client(&st)?;
-            // Signed out there is no album or artist list to ask for.
-            if !st.it.is_logged_in() {
-                return Ok::<_, String>((Vec::new(), Vec::new(), Vec::new()));
-            }
-            // All asked at once and all replaced or all kept, as the web's `Promise.all`.
+            // All asked at once and all replaced or all kept, as the web's `Promise.all`. Signed
+            // out each wrapper answers an empty list; while offline each falls back to its cache.
             let (albums, artists, subs) = tokio::join!(
-                st.it.library_albums(client),
-                st.it.library_artists(client),
-                st.it.library_subscriptions(client),
+                limusic_core::pages::library_albums(&st),
+                limusic_core::pages::library_artists(&st),
+                limusic_core::pages::library_subscriptions(&st),
             );
-            let err = |e: innertube::transport::Error| e.to_string();
-            Ok((albums.map_err(err)?, artists.map_err(err)?, subs.map_err(err)?))
+            Ok::<_, String>((albums?, artists?, subs?))
         });
         cx.spawn(async move |this, cx| {
             let got = job.await.unwrap_or_else(|e| Err(e.to_string()));

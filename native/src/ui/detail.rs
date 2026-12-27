@@ -375,8 +375,7 @@ impl DetailPage {
                             .map(Data::Playlist)
                     }
                     Page::Artist(id) => {
-                        let client = limusic_core::pages::metadata_client(&st)?;
-                        st.it.artist(client, &id).await.map(Data::Artist).map_err(|e| e.to_string())
+                        limusic_core::pages::artist(&st, id).await.map(Data::Artist)
                     }
                     _ => Err("not a detail page".into()),
                 }

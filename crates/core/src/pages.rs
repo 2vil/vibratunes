@@ -4,7 +4,11 @@
 
 use std::sync::Arc;
 
-use innertube::{AlbumPage, BrowseItem, PlaylistPage, PlaylistSort, SongItem};
+use innertube::{
+    AlbumPage, ArtistPage, BrowseItem, HomePage, PlaylistPage, PlaylistSort, SongItem,
+};
+use serde::de::DeserializeOwned;
+use serde::Serialize;
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 use crate::state::{
@@ -12,10 +16,67 @@ use crate::state::{
     ON_REPEAT_WINDOW_SECS,
 };
 
-use crate::db::now_secs;
+use crate::db::{now_secs, Db};
 
 pub fn metadata_client(state: &Arc<AppState>) -> Result<&innertube::YouTubeClient, String> {
     state.clients.get(innertube::METADATA_CLIENT).ok_or_else(|| "metadata client missing".into())
+}
+
+/// The active Google account (stable SAPISID hash, `anon` signed out). An auth change purges
+/// `home_cache` (see `forget_playlist_index` in state.rs), so the account half is belt-and-braces
+/// against a stale row surviving a switch.
+fn account_cache_scope(db: &Db) -> String {
+    db.get_setting("session_cookie")
+        .as_deref()
+        .and_then(crate::db::account_key)
+        .unwrap_or_else(|| "anon".into())
+}
+
+/// Cache key for one home feed: the active account plus the mood-chip params.
+fn home_cache_key(db: &Db, params: Option<&str>) -> String {
+    format!("v1|{}|{}", account_cache_scope(db), params.unwrap_or(""))
+}
+
+/// Cache key for one playlist page at one sort order. Shared with the classic front-end so both
+/// apps reuse rows written into the same profile database.
+fn playlist_cache_key(
+    db: &Db,
+    id: &str,
+    sort: Option<(PlaylistSort, bool)>,
+) -> String {
+    let sort_key = sort.map(|(s, d)| format!("{s:?}:{d}")).unwrap_or_default();
+    format!("playlist|{}|{id}|{sort_key}", account_cache_scope(db))
+}
+
+fn cache_get_value<T: DeserializeOwned>(db: &Db, key: &str) -> Option<T> {
+    let json = db.home_cached(key)?;
+    serde_json::from_str(&json).ok()
+}
+
+fn cache_put_value<T: Serialize>(db: &Db, key: &str, value: &T) {
+    if let Ok(json) = serde_json::to_string(value) {
+        db.put_home_cached(key, &json);
+    }
+}
+
+/// The home feed: YouTube's page when it answers, else the last page kept for this account and
+/// mood chip. A corrupt cache row is just a miss.
+pub async fn home(state: &Arc<AppState>, params: Option<&str>) -> Result<HomePage, String> {
+    let client = metadata_client(state)?;
+    let key = home_cache_key(&state.db, params);
+    match state.it.home(client, params).await {
+        Ok(page) => {
+            cache_put_value(&state.db, &key, &page);
+            Ok(page)
+        }
+        Err(e) => {
+            if let Some(cached) = cache_get_value::<HomePage>(&state.db, &key) {
+                tracing::debug!(key = %key, "home served from the offline cache");
+                return Ok(cached);
+            }
+            Err(e.to_string())
+        }
+    }
 }
 
 /// The song `video_id` as this device last played it, if it ever did.
@@ -34,10 +95,24 @@ pub async fn song(state: &Arc<AppState>, video_id: &str) -> Option<SongItem> {
 /// The Library page's playlists: On Repeat, the playlists on this machine, then the account's.
 pub async fn library(state: &Arc<AppState>) -> Result<Vec<BrowseItem>, String> {
     let client = metadata_client(state)?;
+    let key = format!("lib:playlists|{}", account_cache_scope(&state.db));
     // Signed out there is no YouTube library to ask for (the browse would come back as a sign-in
     // shell), but On Repeat is built from this machine's play history and is still real.
     let mut items = if state.it.is_logged_in() {
-        state.it.library_playlists(client).await.map_err(|e| e.to_string())?
+        match state.it.library_playlists(client).await {
+            Ok(remote) => {
+                cache_put_value(&state.db, &key, &remote);
+                remote
+            }
+            Err(e) => {
+                if let Some(cached) = cache_get_value::<Vec<BrowseItem>>(&state.db, &key) {
+                    tracing::debug!(key = %key, "library playlists served from the offline cache");
+                    cached
+                } else {
+                    return Err(e.to_string());
+                }
+            }
+        }
     } else {
         Vec::new()
     };
@@ -78,6 +153,73 @@ pub async fn library(state: &Arc<AppState>) -> Result<Vec<BrowseItem>, String> {
     Ok(items)
 }
 
+/// Saved albums grid. Signed out there is nothing to ask YouTube for; when YouTube is unreachable
+/// the last grid for this account is served from the offline cache.
+pub async fn library_albums(state: &Arc<AppState>) -> Result<Vec<BrowseItem>, String> {
+    if !state.it.is_logged_in() {
+        return Ok(Vec::new());
+    }
+    let client = metadata_client(state)?;
+    let key = format!("lib:albums|{}", account_cache_scope(&state.db));
+    match state.it.library_albums(client).await {
+        Ok(items) => {
+            cache_put_value(&state.db, &key, &items);
+            Ok(items)
+        }
+        Err(e) => {
+            if let Some(cached) = cache_get_value::<Vec<BrowseItem>>(&state.db, &key) {
+                tracing::debug!(key = %key, "library albums served from the offline cache");
+                return Ok(cached);
+            }
+            Err(e.to_string())
+        }
+    }
+}
+
+/// Library artists (the artists behind saved songs and albums), with the same offline fallback.
+pub async fn library_artists(state: &Arc<AppState>) -> Result<Vec<BrowseItem>, String> {
+    if !state.it.is_logged_in() {
+        return Ok(Vec::new());
+    }
+    let client = metadata_client(state)?;
+    let key = format!("lib:artists|{}", account_cache_scope(&state.db));
+    match state.it.library_artists(client).await {
+        Ok(items) => {
+            cache_put_value(&state.db, &key, &items);
+            Ok(items)
+        }
+        Err(e) => {
+            if let Some(cached) = cache_get_value::<Vec<BrowseItem>>(&state.db, &key) {
+                tracing::debug!(key = %key, "library artists served from the offline cache");
+                return Ok(cached);
+            }
+            Err(e.to_string())
+        }
+    }
+}
+
+/// Subscribed artists (Library ▸ Artists ▸ Subscriptions), with the same offline fallback.
+pub async fn library_subscriptions(state: &Arc<AppState>) -> Result<Vec<BrowseItem>, String> {
+    if !state.it.is_logged_in() {
+        return Ok(Vec::new());
+    }
+    let client = metadata_client(state)?;
+    let key = format!("lib:subs|{}", account_cache_scope(&state.db));
+    match state.it.library_subscriptions(client).await {
+        Ok(items) => {
+            cache_put_value(&state.db, &key, &items);
+            Ok(items)
+        }
+        Err(e) => {
+            if let Some(cached) = cache_get_value::<Vec<BrowseItem>>(&state.db, &key) {
+                tracing::debug!(key = %key, "library subscriptions served from the offline cache");
+                return Ok(cached);
+            }
+            Err(e.to_string())
+        }
+    }
+}
+
 /// A playlist or album page. `id` is the browseId (`VL…` / `MPRE…`); Liked Songs is `VLLM`, and
 /// `LIMUSIC_ON_REPEAT` is the local auto-playlist rather than anything YouTube knows about.
 ///
@@ -114,15 +256,32 @@ pub async fn playlist(
     }
     let client = metadata_client(state)?;
     let sort = sort.map(|s| (s, desc.unwrap_or(false)));
-    let mut page = state.it.playlist(client, &id, sort).await.map_err(|e| e.to_string())?;
-    // Alongside YouTube's own thumbnail, not over it: the dialog offers to drop the custom one.
+    let key = playlist_cache_key(&state.db, &id, sort);
+    let mut page = match state.it.playlist(client, &id, sort).await {
+        Ok(mut page) => {
+            // Alongside YouTube's own thumbnail, not over it: the dialog offers to drop the custom one.
+            page.cover = custom_cover(state, &id);
+            // YouTube's header only calls a playlist collaborative once someone has joined it, so one
+            // opened from here reads closed until then. Read only: a private playlist can't take collaborators, so the
+            // mark doesn't count there, and only the commands that change it ever write it.
+            if !page.collaborative && page.privacy.as_deref() != Some("PRIVATE") {
+                page.collaborative = state.db.get_setting(&collab_key(&id)).is_some();
+            }
+            cache_put_value(&state.db, &key, &page);
+            page
+        }
+        Err(e) => {
+            if let Some(cached) = cache_get_value::<PlaylistPage>(&state.db, &key) {
+                tracing::debug!(key = %key, "playlist served from the offline cache");
+                cached
+            } else {
+                return Err(e.to_string());
+            }
+        }
+    };
+    // Re-applied on the way out too: a cached page may have been stored before the listener
+    // picked a custom cover (or after they dropped it).
     page.cover = custom_cover(state, &id);
-    // YouTube's header only calls a playlist collaborative once someone has joined it, so one
-    // opened from here reads closed until then. Read only: a private playlist can't take collaborators, so the
-    // mark doesn't count there, and only the commands that change it ever write it.
-    if !page.collaborative && page.privacy.as_deref() != Some("PRIVATE") {
-        page.collaborative = state.db.get_setting(&collab_key(&id)).is_some();
-    }
     Ok(page)
 }
 
@@ -173,22 +332,54 @@ pub async fn album(state: &Arc<AppState>, id: String) -> Result<AlbumPage, Strin
         return Ok(crate::local::artist_page(&state.db, name));
     }
     let client = metadata_client(state)?;
-    let mut page = state.it.album(client, &id).await.map_err(|e| e.to_string())?;
-    // No header and no tracks: YouTube took the album down, which it does when it re-releases one
-    // under a new id (#797). The old tracks still play and still link here.
-    if page.title.is_none() && page.items.is_empty() {
-        if let Some(moved) = relocate_album(state, client, &id).await {
-            page = moved;
+    let key = format!("album|{}|{id}", account_cache_scope(&state.db));
+    match state.it.album(client, &id).await {
+        Ok(mut page) => {
+            // No header and no tracks: YouTube took the album down, which it does when it re-releases one
+            // under a new id (#797). The old tracks still play and still link here.
+            if page.title.is_none() && page.items.is_empty() {
+                if let Some(moved) = relocate_album(state, client, &id).await {
+                    page = moved;
+                }
+            }
+            // `album()` hands back the album audio for rows YouTube linked to a music video. With music
+            // videos on, those rows play the video, as on YouTube Music, with the song a switch away (#442),
+            // unless `videos_first` is off: some videos carry intros and extra scenes the song doesn't (#464).
+            let video = crate::state::wants_video(&state.db);
+            for item in &mut page.items {
+                crate::state::prefer_version(item, video);
+            }
+            cache_put_value(&state.db, &key, &page);
+            Ok(page)
+        }
+        Err(e) => {
+            if let Some(cached) = cache_get_value::<AlbumPage>(&state.db, &key) {
+                tracing::debug!(key = %key, "album served from the offline cache");
+                return Ok(cached);
+            }
+            Err(e.to_string())
         }
     }
-    // `album()` hands back the album audio for rows YouTube linked to a music video. With music
-    // videos on, those rows play the video, as on YouTube Music, with the song a switch away (#442),
-    // unless `videos_first` is off: some videos carry intros and extra scenes the song doesn't (#464).
-    let video = crate::state::wants_video(&state.db);
-    for item in &mut page.items {
-        crate::state::prefer_version(item, video);
+}
+
+/// An artist page (`UC…`). Served from the offline cache when YouTube is unreachable, keyed by
+/// account so another profile never sees this one's cached page.
+pub async fn artist(state: &Arc<AppState>, id: String) -> Result<ArtistPage, String> {
+    let client = metadata_client(state)?;
+    let key = format!("artist|{}|{id}", account_cache_scope(&state.db));
+    match state.it.artist(client, &id).await {
+        Ok(page) => {
+            cache_put_value(&state.db, &key, &page);
+            Ok(page)
+        }
+        Err(e) => {
+            if let Some(cached) = cache_get_value::<ArtistPage>(&state.db, &key) {
+                tracing::debug!(key = %key, "artist served from the offline cache");
+                return Ok(cached);
+            }
+            Err(e.to_string())
+        }
     }
-    Ok(page)
 }
 
 /// Where a taken-down album went, as `settings` remembers it: old browseId → new.
@@ -406,6 +597,42 @@ mod tests {
             SongItem { video_id: "abc".into(), title: "Grace".into(), ..Default::default() }
         );
         assert_eq!(row.title, played.title, "the song itself survives");
+    }
+
+    fn db() -> Db {
+        Db::open(std::path::Path::new(":memory:")).unwrap()
+    }
+
+    #[test]
+    fn cache_keys_match_the_shared_profile_format() {
+        let d = db();
+        assert_eq!(account_cache_scope(&d), "anon");
+        assert_eq!(home_cache_key(&d, None), "v1|anon|");
+        assert_eq!(home_cache_key(&d, Some("mood")), "v1|anon|mood");
+        assert_eq!(playlist_cache_key(&d, "VL1", None), "playlist|anon|VL1|");
+        assert_eq!(
+            playlist_cache_key(&d, "VL1", Some((PlaylistSort::Title, true))),
+            "playlist|anon|VL1|Title:true"
+        );
+
+        let cookie = "SAPISID=secret123; SID=abc";
+        d.set_setting("session_cookie", cookie);
+        let scope = crate::db::account_key(cookie).unwrap();
+        assert_eq!(home_cache_key(&d, None), format!("v1|{scope}|"));
+        assert_eq!(
+            playlist_cache_key(&d, "VLLM", Some((PlaylistSort::Newest, false))),
+            format!("playlist|{scope}|VLLM|Newest:false")
+        );
+    }
+
+    #[test]
+    fn cached_values_ignore_corrupt_rows() {
+        let d = db();
+        cache_put_value(&d, "k", &vec![1, 2, 3]);
+        assert_eq!(cache_get_value::<Vec<i32>>(&d, "k"), Some(vec![1, 2, 3]));
+        d.put_home_cached("corrupt", "{not json");
+        assert_eq!(cache_get_value::<Vec<i32>>(&d, "corrupt"), None);
+        assert_eq!(cache_get_value::<Vec<i32>>(&d, "missing"), None);
     }
 
     fn heard(id: &str, title: &str) -> SongItem {

@@ -310,8 +310,7 @@ fn play_artist(item: &BrowseItem, cx: &mut gpui::App) {
 }
 
 async fn songs_of(st: &std::sync::Arc<AppState>, id: String, name: String) -> Result<(), String> {
-    let client = limusic_core::pages::metadata_client(st)?;
-    let page = st.it.artist(client, &id).await.map_err(|e| {
+    let page = limusic_core::pages::artist(st, id.clone()).await.map_err(|e| {
         tracing::warn!("could not play artist {id}: {e}");
         t("toasts.could_not_play")
     })?;

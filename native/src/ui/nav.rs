@@ -192,6 +192,25 @@ pub fn go(page: Page, cx: &mut App) {
     });
 }
 
+/// Go to Library ▸ Local, where the music on this machine lives. Home's offline banner and the
+/// offline error's "Open my downloads" action both land here (`goto("/library?tab=local")`).
+pub fn open_downloads(cx: &mut App) {
+    let already = cx.global::<Ui>().nav.read(cx).page == Page::Library;
+    let shell = cx.global::<Ui>().shell.clone().and_then(|s| s.upgrade());
+    if let Some(shell) = shell {
+        if already {
+            shell.update(cx, |shell, cx| {
+                shell.library.update(cx, |library, cx| library.show_local(cx));
+            });
+            return;
+        }
+        shell.update(cx, |shell, cx| {
+            shell.library.update(cx, |library, cx| library.select_local(cx));
+        });
+    }
+    go(Page::Library, cx);
+}
+
 /// A submitted search: its own entry on the way back (`goto('/search?q=..')`), and the search the
 /// sidebar's Search reopens.
 pub fn push_search(route: SearchRoute, cx: &mut App) {

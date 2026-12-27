@@ -611,6 +611,21 @@ impl LibraryPage {
         cx.notify();
     }
 
+    /// Opens the Local tab while another page asks to land here: the page's own refresh scans.
+    pub(super) fn select_local(&mut self, cx: &mut Context<Self>) {
+        self.tab = Tab::Local;
+        self.layout(true, cx);
+        cx.notify();
+    }
+
+    /// Opens the Local tab and scans now, when Library is already the page on screen.
+    pub(super) fn show_local(&mut self, cx: &mut Context<Self>) {
+        self.tab = Tab::Local;
+        self.layout(true, cx);
+        self.enter(cx);
+        cx.notify();
+    }
+
     /// What opening the tab asks for. Songs and Uploads load once and keep their pages (the web UI
     /// caches them); files come and go while the app runs, so Local scans every time (a scan of an
     /// unchanged collection is a stat per file).

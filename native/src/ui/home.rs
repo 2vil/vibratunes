@@ -30,7 +30,7 @@ use super::nav::{self, fetch, Page};
 use super::sky::Sky;
 use super::suggest::{self, Host, Typeahead};
 use super::tracks::Hi;
-use super::widgets::{button, error_state, icon, thumb};
+use super::widgets::{button, error_state_with_downloads, icon, thumb};
 use super::{cards, motion};
 use crate::i18n::{t, tf};
 use crate::model::{hidden, Playback, Queue};
@@ -100,6 +100,13 @@ pub struct HomePage {
     /// What shows is the feed saved at the end of the last session (`saved_feed`), while the
     /// fresh one loads behind it.
     stale: bool,
+    /// The feed on screen came from a cache because YouTube was unreachable: say so instead of
+    /// letting it look live, and wait for the network to come back.
+    offline_stale: bool,
+    /// Bumped when the reconnect ladder is replaced or no longer needed.
+    reconnect_gen: u64,
+    /// A reconnect ladder is waiting for the network right now.
+    reconnecting: bool,
     /// When the feed on screen landed over the skeleton, while its rows arrive (`arriving`).
     landed: Option<Instant>,
     /// Each shelf's sideways scroll, by its key (`shelf_key`).
@@ -170,6 +177,8 @@ impl Own {
 enum Row {
     Header,
     Chips,
+    /// `home.offline_stale`: the feed on screen is a cached copy while YouTube is unreachable.
+    Offline,
     Own(Own),
     /// A YouTube shelf by its key; `kept` while the copy kept from an earlier feed stands in.
     Shelf {
@@ -319,6 +328,9 @@ impl HomePage {
             more_failed: false,
             list,
             stale: false,
+            offline_stale: false,
+            reconnect_gen: 0,
+            reconnecting: false,
             landed: None,
             shelf_scroll: HashMap::new(),
             layout,
@@ -373,6 +385,9 @@ impl HomePage {
         let shelves = blocks.iter().filter(|b| b.1.is_none()).filter_map(|b| self.shelf(&b.0));
         let mut shapes = shapes(shelves.map(|(s, _)| s)).into_iter();
         let mut rows = vec![Row::Header, Row::Chips];
+        if self.offline_stale && !self.sections.is_empty() {
+            rows.push(Row::Offline);
+        }
         for (key, own) in blocks {
             rows.push(match own {
                 Some(o) => Row::Own(o),
@@ -536,7 +551,8 @@ impl HomePage {
             cx,
             async move {
                 let client = limusic_core::pages::metadata_client(&st)?;
-                let got = st.it.home(client, params.as_deref()).await.map_err(|e| e.to_string());
+                // Last good feed for this account/mood when YouTube is unreachable.
+                let got = limusic_core::pages::home(&st, params.as_deref()).await;
                 // Nothing in it, or refused: where YouTube Music is not offered, say that. A saved
                 // feed on screen (`behind`) stays, as after any failed refresh.
                 let nothing = match &got {
@@ -573,6 +589,7 @@ impl HomePage {
                     Ok(home) if behind => {
                         this.refresh_behind(home);
                         this.walk_ahead(cx);
+                        this.note_reachability(gen, cx);
                     }
                     Ok(home) => {
                         // It lands over the skeleton (a saved feed swapped in arrives as nothing).
@@ -580,11 +597,13 @@ impl HomePage {
                         this.over_skeleton = true;
                         this.show(home, None);
                         this.walk_ahead(cx);
+                        this.note_reachability(gen, cx);
                     }
                     // The saved feed stays: a failed refresh never replaces what is on screen.
                     Err(e) if behind => {
                         tracing::warn!("home: the feed behind the saved one failed: {e}");
                         this.stale = false;
+                        this.note_reachability(gen, cx);
                     }
                     Err(e) => {
                         this.status = Status::Failed(e);
@@ -594,6 +613,92 @@ impl HomePage {
                 cx.notify();
             },
         );
+    }
+
+    /// After a feed is on screen, ask whether YouTube actually answers: no means the feed came
+    /// from a cache (the disk home cache or the saved feed). Probing after the paint keeps the
+    /// cached feed from waiting on the network.
+    fn note_reachability(&mut self, for_gen: u64, cx: &mut Context<Self>) {
+        // A new probe supersedes any reconnect ladder still waiting: its next tick sees a
+        // different token and stops, so let a fresh ladder arm if this feed turns out offline.
+        self.reconnect_gen += 1;
+        self.reconnecting = false;
+        let token = self.reconnect_gen;
+        let probe = limusic_core::rt::spawn(limusic_core::http::network_reachable());
+        cx.spawn(async move |this, cx| {
+            let reachable = probe.await.unwrap_or(false);
+            let _ = this.update(cx, |this, cx| {
+                if this.gen != for_gen || this.reconnect_gen != token {
+                    return;
+                }
+                this.set_offline(!reachable, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// While the cached feed shows, a short ladder of timers probes the network and reloads Home
+    /// once YouTube answers, so a dead connection fixes itself instead of waiting on Try again.
+    fn arm_reconnect(&mut self, cx: &mut Context<Self>) {
+        if self.reconnecting {
+            return;
+        }
+        self.reconnecting = true;
+        self.reconnect_gen += 1;
+        let token = self.reconnect_gen;
+        cx.spawn(async move |this, cx| {
+            const LADDER_MS: [u64; 10] =
+                [2_000, 4_000, 8_000, 15_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000];
+            for ms in LADDER_MS {
+                cx.background_executor().timer(Duration::from_millis(ms)).await;
+                let probe = limusic_core::rt::spawn(limusic_core::http::network_reachable());
+                let reachable = probe.await.unwrap_or(false);
+                let keep_going = this.update(cx, |this, cx| {
+                    if this.reconnect_gen != token || !this.offline_stale {
+                        return false;
+                    }
+                    if !reachable {
+                        return true;
+                    }
+                    // Back online: drop the cached copy and load fresh under the same chip.
+                    // `set_offline` clears `offline_stale` and bumps the token, so this ladder
+                    // stops here.
+                    this.set_offline(false, cx);
+                    this.load(this.selected.clone(), cx);
+                    cx.notify();
+                    false
+                });
+                if !matches!(keep_going, Ok(true)) {
+                    let _ = this.update(cx, |this, _| {
+                        if this.reconnect_gen == token {
+                            this.reconnecting = false;
+                        }
+                    });
+                    return;
+                }
+            }
+            let _ = this.update(cx, |this, _| {
+                if this.reconnect_gen == token {
+                    this.reconnecting = false;
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn set_offline(&mut self, offline: bool, cx: &mut Context<Self>) {
+        let changed = self.offline_stale != offline;
+        self.offline_stale = offline;
+        if offline {
+            self.arm_reconnect(cx);
+        } else {
+            self.reconnect_gen += 1;
+            self.reconnecting = false;
+        }
+        if changed && self.edit.is_none() {
+            self.relayout();
+        }
+        cx.notify();
     }
 
     /// Puts `home` on the page. With no `under`, the list starts again from the top; `under` is
@@ -1043,7 +1148,10 @@ impl HomePage {
                 .child(div().pt_12().child(super::skeleton::shelves(2)))
                 .into_any_element(),
             Status::Failed(e) => {
-                div().px_6().child(error_state("home-error", e, cx, reload)).into_any_element()
+                div()
+                    .px_6()
+                    .child(error_state_with_downloads("home-error", e, cx, reload, true))
+                    .into_any_element()
             }
             Status::Ready if self.sections.is_empty() => {
                 // A dead end needs a way out: signed in, an empty feed is a bad reply that a retry
@@ -1112,7 +1220,14 @@ impl HomePage {
         match self.rows.get(ix) {
             // Shortcuts are this device's, there before the feed: they never arrive with it.
             // The strips cascade in on their own (`strips`).
-            Some(Row::Header | Row::Chips | Row::Tail | Row::Strips | Row::Own(Own::Shortcuts))
+            Some(
+                Row::Header
+                | Row::Chips
+                | Row::Offline
+                | Row::Tail
+                | Row::Strips
+                | Row::Own(Own::Shortcuts),
+            )
             | None => el,
             Some(_) => self.arriving(ix, el, window, cx),
         }
@@ -1172,7 +1287,7 @@ impl HomePage {
         // The first section to draw anything sits a little clear of the chips.
         let first = || {
             self.rows[..ix].iter().all(|r| match r {
-                Row::Header | Row::Chips => true,
+                Row::Header | Row::Chips | Row::Offline => true,
                 Row::Own(o) => !self.shows_own(*o),
                 _ => false,
             })
@@ -1183,6 +1298,10 @@ impl HomePage {
             // Switched off in Edit Home: the row stays in the list, drawing nothing.
             Row::Chips if !self.layout.chips => div().into_any_element(),
             Row::Chips => div().px_6().py(px(10.)).child(self.chips(cx)).into_any_element(),
+            Row::Offline if !self.offline_stale || self.sections.is_empty() => {
+                div().into_any_element()
+            }
+            Row::Offline => self.offline_banner(cx).into_any_element(),
             Row::Own(own) if !self.shows_own(own) => div().into_any_element(),
             Row::Own(own) => {
                 let top = first();
@@ -1198,6 +1317,47 @@ impl HomePage {
             Row::Strips => self.strips(window, cx),
             Row::Tail => self.tail(window, cx),
         }
+    }
+
+    /// The offline notice over a cached feed, with the way to what is already on this machine.
+    fn offline_banner(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let muted = theme.muted_foreground;
+        div().px_6().pb_4().child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .rounded(theme::radius_lg())
+                .border_1()
+                .border_color(theme.border.opacity(0.6))
+                .bg(theme.muted.opacity(0.4))
+                .px_3()
+                .py_2()
+                .text_xs()
+                .text_color(muted)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(icon("NoInternetIcon").size_4().flex_none())
+                        .child(t("home.offline_stale")),
+                )
+                .child(
+                    button("home-offline-local")
+                        .secondary()
+                        .small()
+                        .h_7()
+                        .text_xs()
+                        .icon(Icon::new(Hi("Download04Icon")))
+                        .label(t("errors.open_downloads"))
+                        .on_click(|_, _, cx| nav::open_downloads(cx)),
+                ),
+        )
+        .into_any_element()
     }
 
     /// One of Home's own rows.
@@ -1471,7 +1631,7 @@ impl Render for BackToTop {
 fn swaps_in_place(rows: &[Row], top: usize, picks_before: bool, picks_now: bool) -> bool {
     rows.iter().take(top + 1).all(|r| match r {
         Row::Own(Own::Picks) => picks_before == picks_now,
-        Row::Header | Row::Chips | Row::Own(_) => true,
+        Row::Header | Row::Chips | Row::Offline | Row::Own(_) => true,
         _ => false,
     })
 }

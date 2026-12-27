@@ -566,12 +566,28 @@ async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> Option<Lyric
         let kept = twin.is_none() || cached.as_ref().is_some_and(kept_on_video);
         // Cached before `ask` caught one-cue lyrics (#539): ask the chain again, unless the
         // source was picked by hand, which stays and reads as plain.
-        if kept && !cached.as_ref().is_some_and(|l| is_flat(l) && !l.pinned) {
-            if let Some(l) = &cached {
+        if let Some(l) = &cached {
+            if kept && !(is_flat(l) && !l.pinned) {
                 refresh_stale(state, &req, l, now - at);
+                return Some(decode_cached(l.clone())).map(unsync_flat);
             }
-            return cached.map(decode_cached).map(unsync_flat);
+        } else if kept {
+            // A cached miss should not mask lyrics embedded in a downloaded audio file.
+            if let Some(embedded) = downloaded_embedded_lyrics(state, &video_id) {
+                if let Ok(json) = serde_json::to_string(&embedded) {
+                    state.db.put_lyrics(&video_id, Some(&json), now);
+                }
+                return Some(embedded);
+            }
+            return None;
         }
+    }
+    // For downloaded tracks: read embedded tag or `.lrc` sidecar before hitting the network.
+    if let Some(embedded) = downloaded_embedded_lyrics(state, &video_id) {
+        if let Ok(json) = serde_json::to_string(&embedded) {
+            state.db.put_lyrics(&video_id, Some(&json), now);
+        }
+        return Some(embedded);
     }
     let (lyrics, cacheable) = match twin {
         Some((song, segments)) => on_video(state, &req, song, &segments).await,
@@ -588,6 +604,52 @@ async fn cached_or_fetched(state: &AppState, req: LyricsRequest) -> Option<Lyric
         state.db.put_lyrics(&video_id, json.as_deref(), now);
     }
     lyrics
+}
+
+/// A song's path in the listener's downloads, when downloads know one.
+///
+/// The download manager is ported by a separate branch (`AppState::downloads` /
+/// `get_downloaded_path`). Until that lands here, this is the one lookup to point at it:
+/// [`get_embedded_lyrics`] already reads the audio file's tag or its `.lrc` sidecar for whatever
+/// path it returns, so downloaded lyrics show up offline as soon as the hook is wired.
+fn downloaded_file(state: &AppState, video_id: &str) -> Option<String> {
+    let _ = (state, video_id);
+    None
+}
+
+/// Lyrics embedded in a downloaded audio file or its `.lrc` sidecar, if the file has any.
+fn downloaded_embedded_lyrics(state: &AppState, video_id: &str) -> Option<Lyrics> {
+    let file_path = downloaded_file(state, video_id)?;
+    get_embedded_lyrics(&file_path)
+}
+
+/// Lyrics embedded in an audio file's `Lyrics` tag or in the `.lrc` file beside it, saved by a
+/// download. The tag wins; timed lines are synced and anything else reads as plain text.
+pub fn get_embedded_lyrics(file_path: &str) -> Option<Lyrics> {
+    use lofty::file::TaggedFileExt;
+    use lofty::tag::ItemKey;
+    let tag_lyrics = lofty::probe::Probe::open(file_path)
+        .ok()
+        .and_then(|p| p.read().ok())
+        .and_then(|tagged| {
+            let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+            let text = tag.get_string(&ItemKey::Lyrics)?.trim();
+            (!text.is_empty()).then(|| text.to_owned())
+        });
+    let lyrics_text = tag_lyrics.or_else(|| {
+        let sidecar = std::path::Path::new(file_path).with_extension("lrc");
+        let text = std::fs::read_to_string(sidecar).ok()?;
+        let trimmed = text.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_owned())
+    })?;
+    let lines = parse_lrc_or_ttml(&lyrics_text);
+    let mut lyrics = if !lines.is_empty() && lines.iter().any(|l| l.time_ms.is_some()) {
+        from_parsed("Downloaded", lines)?
+    } else {
+        plain_from_text(Some(&lyrics_text), "Downloaded")?
+    };
+    lyrics.provider = "downloaded".to_string();
+    Some(lyrics)
 }
 
 /// What a cached lyric is due.
@@ -2931,6 +2993,41 @@ mod tests {
         assert_eq!(no(&format!("[00:01]a\n[00:02]{}", "la ".repeat(1000))), "too_large");
         let far = r#"[{"time": 1000, "text": "a"}, {"time": 9000000000, "text": "b"}]"#;
         assert_eq!(no(far), "unreadable");
+    }
+
+    #[test]
+    fn downloaded_sidecar_lyrics_read_as_downloaded_and_keep_their_timing() {
+        let dir = std::env::temp_dir().join(format!("limusic-embedded-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let audio = dir.join("track.mp3");
+        let sidecar = audio.with_extension("lrc");
+        std::fs::write(
+            &sidecar,
+            "[ti:Paper Boats]\n[00:01.00]<00:01.00>paper <00:01.50>boats<00:02.00>\n\
+             [00:03.00]down the gutter\n",
+        )
+        .unwrap();
+        let l = get_embedded_lyrics(audio.to_str().unwrap()).expect("sidecar lyrics");
+        assert_eq!((l.provider.as_str(), l.source.as_str()), ("downloaded", "Downloaded"));
+        assert!(l.synced);
+        assert_eq!(l.lines[0].text, "paper boats");
+        assert_eq!(l.lines[0].time_ms, Some(1000));
+        assert_eq!(l.lines[0].words.as_ref().unwrap().len(), 2);
+        assert_eq!(l.lines[1].time_ms, Some(3000));
+
+        std::fs::write(&sidecar, "Just plain words\non two lines").unwrap();
+        let plain = get_embedded_lyrics(audio.to_str().unwrap()).expect("plain sidecar");
+        assert!(!plain.synced);
+        assert_eq!(plain.provider, "downloaded");
+        assert_eq!(
+            plain.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(),
+            ["Just plain words", "on two lines"]
+        );
+
+        std::fs::write(&sidecar, "  \n ").unwrap();
+        assert!(get_embedded_lyrics(audio.to_str().unwrap()).is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(get_embedded_lyrics(audio.to_str().unwrap()).is_none());
     }
 
     #[test]

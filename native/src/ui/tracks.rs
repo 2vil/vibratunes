@@ -349,8 +349,7 @@ fn face(id: &str, cx: &mut App) -> Option<String> {
     }
     let (st, key) = (nav::state(cx), id.to_owned());
     let job = limusic_core::rt::spawn(async move {
-        let client = limusic_core::pages::metadata_client(&st)?;
-        let page = st.it.artist(client, &key).await.map_err(|e| e.to_string())?;
+        let page = limusic_core::pages::artist(&st, key).await?;
         Ok::<_, String>(page.avatar.or(page.thumbnail))
     });
     let id = id.to_owned();
