@@ -735,7 +735,8 @@ pub fn allow_covers(app: &App, songs: &[SongItem]) {
 /// scan has finished and gets a 403 it never retries.
 pub fn allow_music_paths(state: &AppState) {
     let covers = state.covers_dir().to_string_lossy().to_string();
-    for dir in folders(&state.db).into_iter().chain([covers]) {
+    let downloads = state.downloads.download_dir().to_string_lossy().to_string();
+    for dir in folders(&state.db).into_iter().chain([covers, downloads]) {
         state.app.allow_dir(Path::new(&dir));
         if let Ok(real) = Path::new(&dir).canonicalize() {
             state.app.allow_dir(&real);

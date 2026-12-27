@@ -11,6 +11,7 @@ pub(super) use contributing::compact as compact_count;
 mod countries;
 mod data;
 mod discord;
+mod downloads;
 mod general;
 mod hotkeys;
 mod playback;
@@ -66,11 +67,12 @@ pub(super) enum Tab {
     Devices,
     Contributing,
     Data,
+    Downloads,
     About,
 }
 
 impl Tab {
-    const ALL: [Tab; 10] = [
+    const ALL: [Tab; 11] = [
         Tab::General,
         Tab::Themes,
         Tab::Playback,
@@ -80,6 +82,7 @@ impl Tab {
         Tab::Devices,
         Tab::Contributing,
         Tab::Data,
+        Tab::Downloads,
         Tab::About,
     ];
 
@@ -95,6 +98,7 @@ impl Tab {
             Tab::Devices => "devices",
             Tab::Contributing => "contributing",
             Tab::Data => "data",
+            Tab::Downloads => "downloads",
             Tab::About => "about",
         }
     }
@@ -110,6 +114,7 @@ impl Tab {
             Tab::Devices => "ComputerPhoneSyncIcon",
             Tab::Contributing => "MicVocalIcon",
             Tab::Data => "Database02Icon",
+            Tab::Downloads => "Download04Icon",
             Tab::About => "InformationCircleIcon",
         }
     }
@@ -182,6 +187,8 @@ pub(super) struct Settings {
     lit: Option<(SharedString, Instant)>,
     /// The crossfade length (Playback). Created here: the tab is built again on every draw.
     fade: Entity<SliderState>,
+    /// Simultaneous downloads (Downloads), 1 to 5.
+    concurrency: Entity<SliderState>,
     /// General: the language list open under its row, and its filter.
     lang_open: bool,
     lang_query: Entity<InputState>,
@@ -253,12 +260,14 @@ impl Settings {
             s
         });
         let fade = playback::crossfade_slider(&state, cx);
+        let concurrency = super::downloads::concurrency_slider(&state, cx);
         let look = appearance::Look::new(&state, window, cx);
         let karaoke = super::karaoke::model(cx);
         karaoke.update(cx, |k, cx| k.refresh(cx));
         let backup = data::BackupForm::new(window, cx);
         let mut subs = vec![
             cx.observe(&fade, |_, _, cx| cx.notify()),
+            cx.observe(&concurrency, |_, _, cx| cx.notify()),
             cx.observe_global_in::<super::backup::Backups>(
                 window,
                 |this: &mut Self, window, cx| {
@@ -298,6 +307,7 @@ impl Settings {
             confirm_gen: 0,
             lit: None,
             fade,
+            concurrency,
             lang_open: false,
             lang_query,
             country_open: false,
@@ -666,6 +676,7 @@ impl Settings {
                 vec![Section::bare(gpui::AnyView::from(d.clone()))]
             }
             Tab::Data => self.data(window, cx),
+            Tab::Downloads => self.downloads(window, cx),
             Tab::About => self.about(window, cx),
         }
     }

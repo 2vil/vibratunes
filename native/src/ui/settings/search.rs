@@ -39,6 +39,11 @@ const TABLE: &[(Tab, Option<&str>, &[R])] = &[
     (Tab::Devices, None, &[("settings.tabs.devices", Some("settings.tabs.devices_hint"), None)]),
     (Tab::Data, None, &[("settings.tabs.data", Some("settings.tabs.data_hint"), None)]),
     (
+        Tab::Downloads,
+        None,
+        &[("settings.tabs.downloads", Some("settings.tabs.downloads_hint"), None)],
+    ),
+    (
         Tab::Contributing,
         None,
         &[("settings.tabs.contributing", Some("settings.tabs.contributing_hint"), None)],
@@ -536,6 +541,26 @@ const TABLE: &[(Tab, Option<&str>, &[R])] = &[
         ],
     ),
     (
+        Tab::Downloads,
+        Some("download.folder"),
+        &[("download.folder", None, None)],
+    ),
+    (
+        Tab::Downloads,
+        Some("download.max_concurrent"),
+        &[("download.max_concurrent", Some("download.max_concurrent_hint"), None)],
+    ),
+    (
+        Tab::Downloads,
+        Some("download.mirror_downloads"),
+        &[("download.mirror_downloads", Some("download.mirror_downloads_hint"), None)],
+    ),
+    (
+        Tab::Downloads,
+        Some("settings.sections.storage"),
+        &[("download.delete_all", Some("download.delete_all_hint"), None)],
+    ),
+    (
         Tab::About,
         Some("settings.sections.support"),
         &[
@@ -835,6 +860,7 @@ mod tests {
             include_str!("discord.rs"),
             include_str!("scrobbling.rs"),
             include_str!("hotkeys.rs"),
+            include_str!("downloads.rs"),
             include_str!("about.rs"),
         ]
         .concat();

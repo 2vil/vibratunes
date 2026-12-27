@@ -285,7 +285,7 @@ impl Orchestrator {
         disabled: &HashSet<String>,
     ) -> Result<PlaybackData, ResolveError> {
         let started = crate::db::now_secs();
-        match self.resolve_as(video_id, is_upload, quality, disabled, true).await {
+        match self.resolve_as(video_id, is_upload, quality, disabled, false, true).await {
             Err(ResolveError::StreamsUnreachable(id)) if self.first_silent(video_id) => {
                 Err(ResolveError::StreamSilent(id))
             }
@@ -308,6 +308,17 @@ impl Orchestrator {
         }
     }
 
+    /// Resolve a videoId preferring an M4A/AAC format (ideal for downloads with full metadata/cover
+    /// support).
+    pub async fn resolve_download(
+        &self,
+        video_id: &str,
+        is_upload: bool,
+        disabled: &HashSet<String>,
+    ) -> Result<PlaybackData, ResolveError> {
+        self.resolve_as(video_id, is_upload, AudioQuality::High, disabled, true, true).await
+    }
+
     /// [`resolve`](Self::resolve), following a watch redirect at most once (`follow`).
     async fn resolve_as(
         &self,
@@ -315,6 +326,7 @@ impl Orchestrator {
         is_upload: bool,
         quality: AudioQuality,
         disabled: &HashSet<String>,
+        prefer_m4a: bool,
         follow: bool,
     ) -> Result<PlaybackData, ResolveError> {
         let prefer_high = matches!(quality, AudioQuality::High | AudioQuality::Auto);
@@ -551,7 +563,12 @@ impl Orchestrator {
                     ));
                 }
             }
-            let Some(format) = find_format(streaming, quality) else { continue };
+            let format_opt = if prefer_m4a {
+                find_m4a_format(streaming).or_else(|| find_format(streaming, quality))
+            } else {
+                find_format(streaming, quality)
+            };
+            let Some(format) = format_opt else { continue };
             if audio_config_loudness.is_none() {
                 audio_config_loudness = main_loudness(&resp);
             }
@@ -596,7 +613,7 @@ impl Orchestrator {
             }
 
             // HIGH two-pass: remember the best non-HIGH and keep looking if a HIGH exists elsewhere.
-            if prefer_high && !is_high(format) && has_high {
+            if !prefer_m4a && prefer_high && !is_high(format) && has_high {
                 if better(format, best.as_ref().map(|c| &c.format)) {
                     let ping = main_ping.clone().or_else(|| playback_ping(&resp, &key));
                     best =
@@ -764,7 +781,9 @@ impl Orchestrator {
                     blacklist_insert(&mut failed, &twin, Instant::now());
                 }
             }
-            match Box::pin(self.resolve_as(&twin, false, quality, disabled, false)).await {
+            match Box::pin(self.resolve_as(&twin, false, quality, disabled, prefer_m4a, false))
+                .await
+            {
                 Ok(mut data) => {
                     data.video_id = video_id.to_owned();
                     return Ok(data);
@@ -1345,6 +1364,26 @@ fn nothing_played(
     } else {
         ResolveError::AllClientsFailed(video_id.to_owned())
     }
+}
+
+/// The best M4A/AAC audio stream, for downloads that embed metadata and cover art. Falls back to
+/// `find_format` when a track has no M4A rendition.
+fn find_m4a_format(data: &innertube::StreamingData) -> Option<&Format> {
+    let audio: Vec<&Format> = data
+        .adaptive_formats
+        .iter()
+        .filter(|f| {
+            f.is_audio()
+                && (f.mime_type.contains("mp4a")
+                    || matches!(f.itag, 140 | 141 | 139 | 256 | 258))
+        })
+        .collect();
+    if audio.is_empty() {
+        return None;
+    }
+    let original: Vec<&Format> = audio.iter().copied().filter(|f| f.is_original()).collect();
+    let audio = if original.is_empty() { audio } else { original };
+    audio.into_iter().max_by(|a, b| a.bitrate.cmp(&b.bitrate))
 }
 
 fn is_high(f: &Format) -> bool {

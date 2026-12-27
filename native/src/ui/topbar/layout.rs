@@ -21,6 +21,7 @@ pub(in crate::ui) enum Item {
     Discord,
     LastFm,
     ListenBrainz,
+    Downloads,
     Together,
     Theater,
     Mini,
@@ -45,11 +46,13 @@ pub(in crate::ui) enum Side {
 }
 
 const LEFT: [Item; 4] = [Logo, Back, Forward, Refresh];
-const RIGHT: [Item; 9] =
-    [Discord, LastFm, ListenBrainz, Divider(0), Together, Theater, Mini, Divider(1), Account];
+const RIGHT: [Item; 10] = [
+    Discord, LastFm, ListenBrainz, Downloads, Divider(0), Together, Theater, Mini, Divider(1),
+    Account,
+];
 
 impl Item {
-    pub const ALL: [Item; 27] = [
+    pub const ALL: [Item; 28] = [
         Logo,
         Back,
         Forward,
@@ -69,6 +72,7 @@ impl Item {
         Discord,
         LastFm,
         ListenBrainz,
+        Downloads,
         Together,
         Theater,
         Mini,
@@ -89,6 +93,7 @@ impl Item {
             Discord => "discord",
             LastFm => "lastfm",
             ListenBrainz => "listenbrainz",
+            Downloads => "downloads",
             Together => "together",
             Theater => "theater",
             Mini => "mini",
@@ -118,6 +123,7 @@ impl Item {
             Forward => "common.forward",
             Refresh => "common.refresh",
             Search => "customize.search_field",
+            Downloads => "download.title",
             Together => "nav.listen_together",
             Theater => "player.theater_mode",
             Mini => "customize.mini_player",
@@ -144,6 +150,7 @@ impl Item {
             Discord => "DiscordIcon",
             LastFm => "LastFmIcon",
             ListenBrainz => "ListenBrainzIcon",
+            Downloads => "Download04Icon",
             Together => "UserGroup02Icon",
             Theater => "CameraVideoIcon",
             Mini => "MinimizeScreenIcon",
@@ -415,7 +422,7 @@ mod tests {
             "off": ["logo", "forward", "refresh", "discord", "together", "theater"] });
         let bar = Bar::read(&old);
         assert_eq!(bar.left, [Back]);
-        assert_eq!(bar.right, [LastFm, ListenBrainz, Mini, Account]);
+        assert_eq!(bar.right, [LastFm, ListenBrainz, Downloads, Mini, Account]);
         assert!(bar.search);
         assert_eq!(Bar::read(&json!({})), {
             let mut bar = Bar::default();
@@ -453,7 +460,10 @@ mod tests {
         let off = |i: Item| !i.is_service();
         let [left, right] = Bar::default().fit(9_000., off, Item::width);
         assert_eq!(left, LEFT);
-        assert_eq!(right, [Together, Theater, Mini, Divider(1), Account]);
+        assert_eq!(
+            right,
+            [Downloads, Divider(0), Together, Theater, Mini, Divider(1), Account]
+        );
         assert_eq!(
             tidy(vec![Divider(0), Back, Divider(1), Divider(2), Mini, Divider(3)]),
             [Back, Divider(1), Mini]
@@ -465,7 +475,16 @@ mod tests {
         let [_, right] = Bar::default().fit(350., all, Item::width);
         assert_eq!(
             right,
-            [LastFm, ListenBrainz, Divider(0), Together, Theater, Mini, Divider(1), Account]
+            [
+                ListenBrainz,
+                Downloads,
+                Divider(0),
+                Together,
+                Theater,
+                Mini,
+                Divider(1),
+                Account
+            ]
         );
         let [left, right] = Bar::default().fit(10., all, Item::width);
         assert!(left.is_empty());

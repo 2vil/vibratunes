@@ -195,6 +195,7 @@ pub fn track_menu(
         ));
     }
     if !local {
+        menu = super::downloads::track_menu_entry(menu, song, cx);
         menu = super::share::copy_entry(menu, super::share::ShareItem::from(song));
     }
     // The line of artists whole, then each one of several.

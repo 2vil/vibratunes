@@ -66,6 +66,18 @@ pub struct ImportMatch {
     pub updated_at: i64,
 }
 
+/// A track downloaded and saved on disk.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct DownloadedTrack {
+    pub video_id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub thumbnail: Option<String>,
+    pub file_path: String,
+    pub downloaded_at: i64,
+}
+
 /// A cached stream URL with its expiry. Never a source of truth — purely a latency cache.
 pub struct CachedStream {
     pub url: String,
@@ -281,6 +293,23 @@ impl Db {
                 manual          INTEGER NOT NULL DEFAULT 0,
                 updated_at      INTEGER NOT NULL
             );
+            -- Download mirror log: songs of user-started downloads (when Mirror downloads is on),
+            -- kept so a linked device that was closed catches up on its next hello. Bounded to the
+            -- newest 1000 rows by record_mirror_downloads.
+            CREATE TABLE IF NOT EXISTS mirror_downloads (
+                id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                song_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS downloaded_tracks (
+                video_id      TEXT PRIMARY KEY,
+                title         TEXT NOT NULL,
+                artist        TEXT NOT NULL,
+                album         TEXT,
+                thumbnail     TEXT,
+                file_path     TEXT NOT NULL,
+                downloaded_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS downloaded_tracks_path ON downloaded_tracks(file_path);
             "#,
         )?;
         // Migrate pre-Phase-4 DBs that predate the loudness_db column. Errors ("duplicate column")
@@ -581,6 +610,42 @@ impl Db {
     pub fn clear_home_cache(&self) {
         let conn = self.0.lock().unwrap();
         let _ = conn.execute("DELETE FROM home_cache", []);
+    }
+
+    // --- download mirror event log -------------------------------------------------------------
+
+    /// Append songs for a user-started download to the mirror log and return the newest event id.
+    pub fn record_mirror_downloads(&self, songs: &[innertube::models::metadata::SongItem]) -> i64 {
+        let conn = self.0.lock().unwrap();
+        let mut last = 0i64;
+        for song in songs {
+            let Ok(json) = serde_json::to_string(song) else { continue };
+            if conn.execute("INSERT INTO mirror_downloads(song_json) VALUES(?1)", [json]).is_ok() {
+                last = conn.last_insert_rowid();
+            }
+        }
+        // Keep the log bounded: the newest 1000 rows are plenty for deferred catch-up.
+        let _ = conn.execute(
+            "DELETE FROM mirror_downloads WHERE id <= (SELECT COALESCE(MAX(id), 0) FROM mirror_downloads) - 1000",
+            [],
+        );
+        last
+    }
+
+    /// Mirror log rows newer than `since`, oldest first.
+    pub fn mirror_downloads_since(&self, since: i64, limit: usize) -> Vec<(i64, String)> {
+        let conn = self.0.lock().unwrap();
+        let mut out = Vec::new();
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT id, song_json FROM mirror_downloads WHERE id > ?1 ORDER BY id LIMIT ?2",
+        ) {
+            if let Ok(rows) = stmt
+                .query_map(rusqlite::params![since, limit as i64], |r| Ok((r.get(0)?, r.get(1)?)))
+            {
+                out.extend(rows.flatten());
+            }
+        }
+        out
     }
 
     /// Persist the canonical selected identity and its two legacy projections atomically. Older
@@ -1810,6 +1875,104 @@ impl Db {
         out.sort_by(|a, b| order(a).cmp(&order(b)));
         out
     }
+
+    pub fn record_download(&self, track: &DownloadedTrack) -> rusqlite::Result<()> {
+        let conn = self.0.lock().unwrap();
+        conn.execute(
+            "INSERT INTO downloaded_tracks(video_id, title, artist, album, thumbnail, file_path, downloaded_at)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(video_id) DO UPDATE SET
+                title = excluded.title,
+                artist = excluded.artist,
+                album = excluded.album,
+                thumbnail = excluded.thumbnail,
+                file_path = excluded.file_path,
+                downloaded_at = excluded.downloaded_at",
+            rusqlite::params![
+                track.video_id,
+                track.title,
+                track.artist,
+                track.album,
+                track.thumbnail,
+                track.file_path,
+                track.downloaded_at,
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_downloaded_track(
+        &self,
+        video_id: &str,
+    ) -> rusqlite::Result<Option<DownloadedTrack>> {
+        let conn = self.0.lock().unwrap();
+        let mut stmt = conn.prepare_cached(
+            "SELECT video_id, title, artist, album, thumbnail, file_path, downloaded_at
+             FROM downloaded_tracks WHERE video_id = ?1",
+        )?;
+        let mut rows = stmt.query([video_id])?;
+        if let Some(row) = rows.next()? {
+            Ok(Some(DownloadedTrack {
+                video_id: row.get(0)?,
+                title: row.get(1)?,
+                artist: row.get(2)?,
+                album: row.get(3)?,
+                thumbnail: row.get(4)?,
+                file_path: row.get(5)?,
+                downloaded_at: row.get(6)?,
+            }))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn get_all_downloaded_tracks(&self) -> rusqlite::Result<Vec<DownloadedTrack>> {
+        let conn = self.0.lock().unwrap();
+        let mut stmt = conn.prepare_cached(
+            "SELECT video_id, title, artist, album, thumbnail, file_path, downloaded_at
+             FROM downloaded_tracks ORDER BY downloaded_at DESC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(DownloadedTrack {
+                video_id: row.get(0)?,
+                title: row.get(1)?,
+                artist: row.get(2)?,
+                album: row.get(3)?,
+                thumbnail: row.get(4)?,
+                file_path: row.get(5)?,
+                downloaded_at: row.get(6)?,
+            })
+        })?;
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(r?);
+        }
+        Ok(list)
+    }
+
+    #[allow(dead_code)]
+    pub fn get_downloaded_video_ids(&self) -> rusqlite::Result<Vec<String>> {
+        let conn = self.0.lock().unwrap();
+        let mut stmt = conn.prepare_cached("SELECT video_id FROM downloaded_tracks")?;
+        let rows = stmt.query_map([], |row| row.get(0))?;
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(r?);
+        }
+        Ok(list)
+    }
+
+    pub fn delete_download(&self, video_id: &str) -> rusqlite::Result<()> {
+        let conn = self.0.lock().unwrap();
+        conn.execute("DELETE FROM downloaded_tracks WHERE video_id = ?1", [video_id])?;
+        Ok(())
+    }
+
+    pub fn clear_all_downloads(&self) -> rusqlite::Result<()> {
+        let conn = self.0.lock().unwrap();
+        conn.execute("DELETE FROM downloaded_tracks", [])?;
+        Ok(())
+    }
 }
 
 /// See [`Listening::songs`].
@@ -2034,6 +2197,27 @@ mod tests {
 
     fn db() -> Db {
         Db::open(std::path::Path::new(":memory:")).unwrap()
+    }
+
+    #[test]
+    fn mirror_downloads_log_cursors_events_in_order() {
+        let d = db();
+        assert!(d.mirror_downloads_since(0, 10).is_empty());
+        let song = |id: &str| innertube::models::metadata::SongItem {
+            video_id: id.into(),
+            title: "T".into(),
+            artists: "A".into(),
+            ..Default::default()
+        };
+        let last = d.record_mirror_downloads(&[song("a"), song("b")]);
+        assert_eq!(last, 2);
+        let rows = d.mirror_downloads_since(0, 10);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].0, 1);
+        assert!(d.mirror_downloads_since(last, 10).is_empty());
+        let more = d.record_mirror_downloads(&[song("c")]);
+        assert_eq!(more, 3);
+        assert_eq!(d.mirror_downloads_since(last, 10).len(), 1);
     }
 
     /// Changing the audio quality clears the caches too, and the next "Update from Spotify" then

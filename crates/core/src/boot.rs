@@ -227,6 +227,13 @@ pub fn build(
     // Device link: opens a socket only once the user has linked a device.
     let (link, link_rx) = devicelink::LinkSession::new(front.clone(), db.clone());
 
+    let downloads = Arc::new(crate::download::DownloadManager::new(
+        front.clone(),
+        db.clone(),
+        orchestrator.clone(),
+        data_dir.to_path_buf(),
+    ));
+
     let state = Arc::new(AppState::new(
         it,
         clients,
@@ -235,6 +242,7 @@ pub fn build(
         front.clone(),
         orchestrator,
         tunnel,
+        downloads,
         lt,
         link,
         cache_dir,
@@ -332,6 +340,16 @@ impl Engine {
             rt::spawn(async move {
                 st.restore_queue().await;
                 st.play_on_start().await;
+            });
+        }
+
+        // Recover downloaded files missing from the DB and catch up mirrored downloads from a
+        // linked device that changed while this one was closed.
+        {
+            let st = app_state.clone();
+            rt::spawn(async move {
+                st.downloads.rescan_imported_files().await;
+                st.link.retry_pending_mirror_downloads();
             });
         }
 

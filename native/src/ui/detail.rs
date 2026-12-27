@@ -1628,6 +1628,16 @@ impl DetailPage {
         let description = a.description.clone();
         let songs = a.items.clone();
         let partial = a.continuation.is_some();
+        let download = (!item.id.starts_with("LOCAL") && !songs.is_empty()).then(|| {
+            super::downloads::collection_button(
+                "album-download",
+                "album",
+                item.id.clone(),
+                a.title.clone(),
+                songs.iter().map(|s| s.video_id.clone()).collect(),
+                cx,
+            )
+        });
         let controls = div()
             .flex()
             .flex_wrap()
@@ -1659,6 +1669,7 @@ impl DetailPage {
                 .border_color(cx.theme().border)
                 .size(px(40.)),
             )
+            .when_some(download, |d, b| d.child(b))
             .child(more_button("album-more", muted, cx, {
                 let page_item = item.clone();
                 move |m, window, cx| {
@@ -1876,6 +1887,16 @@ impl DetailPage {
         let card = BrowseItem { subtitle: subtitle.clone(), ..item.clone() };
         let songs = p.items.clone();
         let partial = p.continuation.is_some();
+        let download = (!local && *id != ON_REPEAT_ID && !songs.is_empty()).then(|| {
+            super::downloads::collection_button(
+                "playlist-download",
+                "playlist",
+                id.clone(),
+                p.title.clone(),
+                songs.iter().map(|s| s.video_id.clone()).collect(),
+                cx,
+            )
+        });
         // Walking the rest in for a sorted play, or waiting on YouTube's sort.
         let preparing = self.pending.is_some() || self.resorting;
         let play_off = none || preparing;
@@ -1905,6 +1926,7 @@ impl DetailPage {
                     .border_color(cx.theme().border)
                     .size(px(40.)),
             )
+            .when_some(download, |d, b| d.child(b))
             .child(more_button("playlist-more", muted, cx, {
                 let page_item = item.clone();
                 let savable = !local && id != ON_REPEAT_ID;

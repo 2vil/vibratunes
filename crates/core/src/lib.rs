@@ -14,6 +14,7 @@ pub mod comments;
 pub mod db;
 pub mod devicelink;
 pub mod diagnostics;
+pub mod download;
 pub mod discord;
 pub mod equalizer;
 pub mod folders;
