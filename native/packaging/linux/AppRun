@@ -3,7 +3,7 @@
 # without libmpv 2 or a new enough glibc used to fail before the app's first line, silently when
 # started from a menu. Now it says why and what to install. appimage.sh writes the glibc the binary
 # needs in place of the marker below.
-NAME="Limusic"
+NAME="Vibratunes"
 NEED_GLIBC=@GLIBC@
 HERE="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
 BIN="$HERE/usr/bin/limusic-native"

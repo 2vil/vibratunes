@@ -39,7 +39,7 @@ fn build_client(proxy: Option<&str>) -> reqwest::Client {
         match reqwest::Proxy::all(p) {
             Ok(proxy) => b = b.proxy(proxy),
             // Scheme only: the URI can carry credentials in its userinfo, and this lands in
-            // limusic.log, which is what users attach to bug reports.
+            // vibratunes.log, which is what users attach to bug reports.
             Err(e) => {
                 let scheme = p.split_once("://").map_or("(none)", |(s, _)| s);
                 tracing::warn!(scheme, "unusable proxy setting, going direct: {e}")

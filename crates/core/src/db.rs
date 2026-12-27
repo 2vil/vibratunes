@@ -426,6 +426,23 @@ impl Db {
                 Err(e) => tracing::warn!(error = %e, "capping listen times failed, will retry"),
             }
         }
+        // The app is branded Vibratunes now. Lyrics cached under the old name keep working and
+        // read as Vibratunes; a mirrored one moves its provider to `via`, as above.
+        if version < 6 {
+            let _ = conn.execute(
+                "UPDATE lyrics_cache SET lyrics = json_set(lyrics, '$.source', 'Vibratunes',
+                    '$.via', substr(json_extract(lyrics, '$.source'), 10,
+                        length(json_extract(lyrics, '$.source')) - 10))
+                 WHERE json_extract(lyrics, '$.source') LIKE 'Limusic (%)'",
+                [],
+            );
+            let _ = conn.execute(
+                "UPDATE lyrics_cache SET lyrics = json_set(lyrics, '$.source', 'Vibratunes')
+                 WHERE json_extract(lyrics, '$.source') = 'Limusic'",
+                [],
+            );
+            let _ = conn.execute_batch("PRAGMA user_version = 6");
+        }
         // One-time migration of the pre-multi-account single session into `accounts`. The legacy
         // settings rows stay in place as projections of the active account (see `StoredAccount`).
         let legacy_cookie = conn
@@ -2640,7 +2657,7 @@ mod tests {
         std::fs::remove_file(&path).ok();
     }
 
-    /// A mirrored lyric cached as "Limusic (Boidu)" reads Limusic, via Boidu, and keeps its pin.
+    /// A mirrored lyric cached as "Limusic (Boidu)" reads Vibratunes, via Boidu, and keeps its pin.
     #[test]
     fn opening_the_db_moves_a_mirrored_source_to_via() {
         let path = std::env::temp_dir().join("limusic-lyrics-via-test.sqlite");
@@ -2658,7 +2675,7 @@ mod tests {
         let d = Db::open(&path).unwrap();
         let row: serde_json::Value =
             serde_json::from_str(&d.get_lyrics("m", 2, 10).unwrap().unwrap()).unwrap();
-        assert_eq!(row["source"], "Limusic");
+        assert_eq!(row["source"], "Vibratunes");
         assert_eq!(row["via"], "Boidu");
         assert_eq!(row["pinned"], true);
         drop(d);

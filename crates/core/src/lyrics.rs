@@ -75,7 +75,7 @@ pub const PROVIDERS: [&str; 9] =
 /// The attribution a provider's lyrics carry (`Lyrics::source`), also its name in Settings.
 pub fn provider_name(id: &str) -> &'static str {
     match id {
-        "limusic" => "Limusic",
+        "limusic" => "Vibratunes",
         // No longer asked, but lyrics Limusic mirrored from it still name it.
         "boidu" => "Boidu",
         "unison" => "Unison",
@@ -708,7 +708,7 @@ fn refresh_stale(state: &AppState, req: &LyricsRequest, cached: &Lyrics, age_sec
         let known = old.revision.filter(|_| kind == Recheck::Revision);
         let answer = limusic_fetch(&ask_id, &name, known).await.map_err(|e| e.to_string());
         if let Err(e) = &answer {
-            tracing::debug!(error = %e, "lyrics: Limusic recheck failed");
+            tracing::debug!(error = %e, "lyrics: Vibratunes recheck failed");
         }
         let Some(state) = app.try_state() else { return };
         if apply_recheck(&state.db, &id, kind, &old, answer, now_secs()) {
@@ -1127,7 +1127,7 @@ impl LrclibTrack {
 
 /// LRCLIB asks integrations to identify themselves via User-Agent.
 pub(crate) const LRCLIB_UA: &str =
-    concat!("Limusic v", env!("CARGO_PKG_VERSION"), " (https://github.com/SimoHypers/limusic)");
+    concat!("Vibratunes v", env!("CARGO_PKG_VERSION"), " (https://github.com/2vil/vibratunes)");
 
 /// A GET to LRCLIB, carrying the two things this API wants from us: who we are, and a bound on how
 /// long we will wait. Both used to be baked into a client of our own.
@@ -1295,9 +1295,9 @@ const LRCRED_ROOT: &str = "https://lrc.red";
 /// Lrc.Red's terms want a User-Agent naming the app with a link and a contact email, and a link
 /// back wherever its lyrics show (the source picker's row).
 const LRCRED_UA: &str = concat!(
-    "Limusic v",
+    "Vibratunes v",
     env!("CARGO_PKG_VERSION"),
-    " (https://github.com/SimoHypers/limusic; contact@limusic.app)"
+    " (https://github.com/2vil/vibratunes; contact@limusic.app)"
 );
 
 fn lrcred(url: String) -> reqwest::RequestBuilder {
@@ -1593,8 +1593,8 @@ pub(crate) fn limusic_to_lyrics(a: LimusicAnswer) -> Option<Lyrics> {
     let singers = a.singers;
     // Instrumental settles the walk, so the providers below never put another song's words on it.
     let parsed = match a.instrumental {
-        true => Lyrics { source: "Limusic".into(), instrumental: true, ..Default::default() },
-        false => from_parsed("Limusic", a.lines)?,
+        true => Lyrics { source: "Vibratunes".into(), instrumental: true, ..Default::default() },
+        false => from_parsed("Vibratunes", a.lines)?,
     };
     Some(Lyrics { revision: a.revision, authors, via, singers, ..parsed })
 }
@@ -1644,7 +1644,7 @@ fn send_hint(state: &AppState, req: &LyricsRequest, l: &Lyrics) {
             .send()
             .await;
         if let Err(e) = sent {
-            tracing::debug!(error = %e, "lyrics: Limusic hint failed");
+            tracing::debug!(error = %e, "lyrics: Vibratunes hint failed");
         }
     });
 }
@@ -2819,7 +2819,7 @@ mod tests {
         };
         let l = read("community");
         assert!(l.synced);
-        assert_eq!(l.source, "Limusic");
+        assert_eq!(l.source, "Vibratunes");
         assert_eq!(l.lines.len(), 2);
         assert_eq!(l.lines[0].words.as_ref().unwrap()[1].end_ms, 2500);
         assert_eq!(l.lines[1].romanized.as_deref(), Some("oh"));
@@ -2834,7 +2834,7 @@ mod tests {
         let back: Lyrics = serde_json::from_value(cached).unwrap();
         assert_eq!(back.singers, l.singers);
         let boidu = read("boidu");
-        assert_eq!((boidu.source.as_str(), boidu.via.as_deref()), ("Limusic", Some("Boidu")));
+        assert_eq!((boidu.source.as_str(), boidu.via.as_deref()), ("Vibratunes", Some("Boidu")));
         assert_eq!(read("unison").via.as_deref(), Some("Unison"));
         assert_eq!(read("lyricsplus").via.as_deref(), Some("LyricsPlus"));
         assert_eq!(read("something-new").via, None);
@@ -2859,7 +2859,7 @@ mod tests {
         .unwrap();
         let l = limusic_to_lyrics(marked).unwrap();
         assert!(l.instrumental && l.lines.is_empty() && settles(&l, true));
-        assert_eq!((l.source.as_str(), l.revision, l.authors.len()), ("Limusic", Some(5), 1));
+        assert_eq!((l.source.as_str(), l.revision, l.authors.len()), ("Vibratunes", Some(5), 1));
     }
 
     /// `agent` and `bg` came later than the lyrics cache: what is stored without them still reads,
@@ -3110,7 +3110,7 @@ mod tests {
                 LyricLine::simple(Some(7), "b".into()),
                 LyricLine::simple(Some(9), "c".into()),
             ],
-            ..cached("Limusic", true)
+            ..cached("Vibratunes", true)
         };
 
         // Unchanged (a 304), or no answer: the row stays as it is.
@@ -3300,7 +3300,7 @@ mod tests {
         assert!(!hint_due(&lyrics("lrclib", true), true, &plain));
         assert!(!hint_due(&lyrics("limusic", true), true, &plain), "its own answer");
         assert!(!hint_due(&lyrics("unison", false), true, &plain), "no words");
-        assert!(!hint_due(&lyrics("unison", true), false, &plain), "Limusic switched off");
+        assert!(!hint_due(&lyrics("unison", true), false, &plain), "Vibratunes switched off");
         assert!(!hint_due(&lyrics("unison", true), true, &req("FkxEE7wZ83c", true)), "search");
         let local = req(&format!("{}/music/a.flac", crate::local::SONG_PREFIX), false);
         assert!(!hint_due(&lyrics("unison", true), true, &local), "local file");

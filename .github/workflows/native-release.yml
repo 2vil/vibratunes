@@ -31,7 +31,7 @@ name: Native release
 #   and the signed-out library where this app finds them (D139). Without the file they would be
 #   offered nothing, ever again.
 #
-# The files keep the names the classic releases gave them (limusic_<version>_amd64.deb, ...): the AUR
+# The files keep the names the classic releases gave them (vibratunes_<version>_amd64.deb, ...): the AUR
 # package and AppImage managers build their download links from those.
 # - Linux: the AppImage, to download and for the updater, which renames the new one over the running
 #   one. The .deb and the .rpm (D129) are only downloaded: a package copy cannot replace itself, so
@@ -120,10 +120,10 @@ jobs:
         include:
           - system: desktop
             workflow: native.yml
-            files: limusic-native-linux limusic-native-linux-deb limusic-native-linux-rpm limusic-native-windows-setup
+            files: vibratunes-native-linux vibratunes-native-linux-deb vibratunes-native-linux-rpm vibratunes-native-windows-setup
           - system: macos
             workflow: native-macos.yml
-            files: limusic-native-macos
+            files: vibratunes-native-macos
     runs-on: ubuntu-24.04
     # Five drops at 15 min plus a 25 min build fit with room to spare.
     timeout-minutes: 300
@@ -277,12 +277,12 @@ jobs:
             *) echo "TAG=v$VERSION"; echo STABLE=1 ;;
           esac >> "$GITHUB_ENV"
           {
-            echo "APPIMAGE=out/limusic_${VERSION}_amd64.AppImage"
-            echo "DEB=out/limusic_${VERSION}_amd64.deb"
-            echo "RPM=out/limusic-$VERSION-1.x86_64.rpm"
-            echo "SETUP=out/limusic_${VERSION}_x64-setup.exe"
-            echo "DMG=out/limusic_${VERSION}_aarch64.dmg"
-            echo "APPTAR=out/limusic_${VERSION}_aarch64.app.tar.gz"
+            echo "APPIMAGE=out/vibratunes_${VERSION}_amd64.AppImage"
+            echo "DEB=out/vibratunes_${VERSION}_amd64.deb"
+            echo "RPM=out/vibratunes-$VERSION-1.x86_64.rpm"
+            echo "SETUP=out/vibratunes_${VERSION}_x64-setup.exe"
+            echo "DMG=out/vibratunes_${VERSION}_aarch64.dmg"
+            echo "APPTAR=out/vibratunes_${VERSION}_aarch64.app.tar.gz"
           } >> "$GITHUB_ENV"
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -293,8 +293,8 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: limusic-native-macos
-          path: dist/limusic-native-macos
+          name: vibratunes-native-macos
+          path: dist/vibratunes-native-macos
           run-id: ${{ needs.source.outputs.macos || github.run_id }}
           github-token: ${{ github.token }}
 
@@ -306,12 +306,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir out
-          mv dist/limusic-native-linux/limusic-native-x86_64.AppImage "$APPIMAGE"
-          mv dist/limusic-native-linux-deb/limusic-native-x86_64.deb "$DEB"
-          mv dist/limusic-native-linux-rpm/limusic-native-x86_64.rpm "$RPM"
-          mv dist/limusic-native-windows-setup/limusic-native-setup.exe "$SETUP"
-          mv dist/limusic-native-macos/Limusic-Native.dmg "$DMG"
-          mv dist/limusic-native-macos/Limusic-Native.app.tar.gz "$APPTAR"
+          mv dist/vibratunes-native-linux/vibratunes-native-x86_64.AppImage "$APPIMAGE"
+          mv dist/vibratunes-native-linux-deb/vibratunes-native-x86_64.deb "$DEB"
+          mv dist/vibratunes-native-linux-rpm/vibratunes-native-x86_64.rpm "$RPM"
+          mv dist/vibratunes-native-windows-setup/vibratunes-native-setup.exe "$SETUP"
+          mv dist/vibratunes-native-macos/Vibratunes-Native.dmg "$DMG"
+          mv dist/vibratunes-native-macos/Vibratunes-Native.app.tar.gz "$APPTAR"
           cmp -s -n 4 "$APPIMAGE" <(printf '\177ELF') \
             && cmp -s -i 8:0 -n 3 "$APPIMAGE" <(printf 'AI\002') \
             || { echo "::error::not an AppImage"; exit 1; }
@@ -319,7 +319,7 @@ jobs:
           cmp -s -n 4 "$RPM" <(printf '\355\253\356\333') || { echo "::error::not an .rpm"; exit 1; }
           cmp -s -n 2 "$SETUP" <(printf MZ) || { echo "::error::not a Windows exe"; exit 1; }
           [ "$(tail -c 512 "$DMG" | head -c 4)" = koly ] || { echo "::error::not a dmg"; exit 1; }
-          tar tzf "$APPTAR" | grep -x 'Limusic.app/Contents/MacOS/limusic-native' >/dev/null
+          tar tzf "$APPTAR" | grep -x 'Vibratunes.app/Contents/MacOS/limusic-native' >/dev/null
           ls -l out
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -381,8 +381,8 @@ jobs:
           fi
           printf '%s\n' "Replace this with the release notes before publishing." > notes.md
           # Never Latest here: channel.sh makes a stable one that as it publishes it.
-          kind=(--prerelease) title="Limusic $VERSION (preview)"
-          if [ -n "${STABLE:-}" ]; then kind=() title="Limusic $VERSION"; fi
+          kind=(--prerelease) title="Vibratunes $VERSION (preview)"
+          if [ -n "${STABLE:-}" ]; then kind=() title="Vibratunes $VERSION"; fi
           gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --draft "${kind[@]}" --latest=false \
             --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
           # An upload that died part way leaves its asset listed with the right name and the

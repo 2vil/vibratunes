@@ -1,6 +1,6 @@
 //! Settings ▸ General ▸ Launch on startup: the login entry (a `.desktop` file in the autostart
 //! folder, a `Run` value, a LaunchAgent), through `auto-launch` as the Tauri app's plugin. Both apps
-//! write the one entry, named `limusic` after the Tauri app's product name, so a shared profile is
+//! write the one entry, named `vibratunes` after the Tauri app's product name, so a shared profile is
 //! never started twice at login; whichever app starts repoints it at itself (D117).
 //!
 //! The entry passes [`ARG`]: a launch that carries it came from login, and with Start minimized on
@@ -15,7 +15,7 @@ use auto_launch::AutoLaunch;
 pub const ARG: &str = "--autostart";
 
 /// The entry's name, the Tauri app's (`productName`): one entry for the two apps.
-const NAME: &str = "limusic";
+const NAME: &str = "vibratunes";
 
 static AT_LOGIN: AtomicBool = AtomicBool::new(false);
 
@@ -103,6 +103,8 @@ pub fn sync(db: &limusic_core::db::Db) {
 fn hidden() -> bool {
     cfg!(target_os = "linux")
         && dirs::home_dir()
-            .and_then(|h| std::fs::read_to_string(h.join(".config/autostart/limusic.desktop")).ok())
+            .and_then(|h| {
+                std::fs::read_to_string(h.join(".config/autostart/vibratunes.desktop")).ok()
+            })
             .is_some_and(|f| f.lines().any(|l| l.trim() == "Hidden=true"))
 }

@@ -263,7 +263,7 @@ fn header(db: &Db) -> String {
 
 /// The whole report: the header, then the tail of this app's log (and of the previous run's).
 fn report(db: &Db) -> String {
-    diagnostics::report(&header(db), &crate::data_dir(), "limusic-native", crate::uptime())
+    diagnostics::report(&header(db), &crate::data_dir(), "vibratunes-native", crate::uptime())
 }
 
 /// Runs `work` off the main thread (the report reads the log and redacts up to 60,000 characters),

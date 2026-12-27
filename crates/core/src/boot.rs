@@ -31,7 +31,7 @@ pub fn open_db(data_dir: &Path) -> Result<Arc<Db>, Fatal> {
     let (db, quarantined) =
         Db::open_or_quarantine(&data_dir.join("limusic.sqlite")).map_err(|e| {
             Fatal(
-                "Limusic could not open or create its database",
+                "Vibratunes could not open or create its database",
                 format!("{}: {e}", data_dir.display()),
             )
         })?;
@@ -136,7 +136,7 @@ pub fn build(
     };
     http::set_proxy(api_proxy.as_deref());
     let it = InnerTube::new(session, api_proxy.as_deref())
-        .map_err(|e| Fatal("Limusic could not start its network client", e.to_string()))?;
+        .map_err(|e| Fatal("Vibratunes could not start its network client", e.to_string()))?;
     // Shelf titles, mood chips and playlist subtitles are YouTube's text, so the UI's language has
     // to go out with the request (#274). Persisted rather than pushed from the UI at startup,
     // because the first home fetch is already in flight by the time the UI could tell us; the UI
@@ -156,7 +156,7 @@ pub fn build(
 
     let mut player = Player::new(&cache_dir.to_string_lossy()).map_err(|e| {
         Fatal(
-            "Limusic could not load libmpv, which it uses to play audio",
+            "Vibratunes could not load libmpv, which it uses to play audio",
             format!(
                 "{e}. On Linux, install your distribution's mpv library \
                  (Fedora: mpv-libs, Debian/Ubuntu: libmpv2)."
@@ -178,7 +178,7 @@ pub fn build(
     player.set_crossfade(state::saved_crossfade(&db));
     let events = player.take_events().ok_or_else(|| {
         Fatal(
-            "Limusic could not start its audio event loop",
+            "Vibratunes could not start its audio event loop",
             "the player's event channel was already taken, which is a bug".into(),
         )
     })?;

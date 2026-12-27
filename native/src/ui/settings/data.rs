@@ -134,7 +134,7 @@ fn tally(dir: &Path) -> Usage {
             "models" | "runtime" => &mut u.models,
             // Also a quarantined `limusic.corrupt-<stamp>.sqlite`.
             n if n.starts_with("limusic.") && n.contains("sqlite") => &mut u.library,
-            n if n.starts_with("limusic") => &mut u.other,
+            n if n.starts_with("limusic") || n.starts_with("vibratunes") => &mut u.other,
             "cipher_cache" | "covers" => &mut u.other,
             // The picked app icon, and the copies shortcuts and launchers point at.
             n if n.starts_with("app-icon") => &mut u.other,
@@ -147,7 +147,7 @@ fn tally(dir: &Path) -> Usage {
 
 /// The profile's folders: the data dir, then the cache and local data dirs where they differ.
 fn measure() -> Usage {
-    const ID: &str = "com.limusic.desktop";
+    const ID: &str = "com.vibratunes.app";
     let data = dirs::data_dir().map(|d| d.join(ID));
     let mut u = data.as_deref().map(tally).unwrap_or_default();
     let mut seen: Vec<PathBuf> = data.into_iter().collect();

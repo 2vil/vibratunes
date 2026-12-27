@@ -469,7 +469,7 @@ fn pano_rule(r: &Obj, last: bool) -> Entry<Rule> {
     let apps = r.get("appIds").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
     let ours = |a: &Value| {
         let a = a.as_str().unwrap_or("").to_lowercase();
-        a.contains("youtube") || a.contains("limusic")
+        a.contains("youtube") || a.contains("vibratunes") || a.contains("limusic")
     };
     if !apps.is_empty() && !apps.iter().any(ours) {
         return Err(Why::Apps);

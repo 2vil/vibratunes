@@ -3,7 +3,7 @@ name = "limusic-native"
 version = "2.0.1"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Limusic: the app's window, on GPUI, over the engine in crates/core"
+description = "Vibratunes: the app's window, on GPUI, over the engine in crates/core"
 publish = false
 
 # Its own workspace and lockfile, from when the Tauri app shared the engine and GPUI's dependencies
@@ -57,7 +57,7 @@ global-hotkey = "0.8"
 # it; Windows and macOS add its toast and NSUserNotification halves, as the Tauri app ships them.
 notify-rust = "4"
 # The login entry (autostart.rs): the crate under the Tauri app's autostart plugin, in a version that
-# quotes the path. Both apps write the one entry, named `limusic`.
+# quotes the path. Both apps write the one entry, named `vibratunes`.
 auto-launch = "0.6.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]

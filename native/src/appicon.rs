@@ -1,4 +1,4 @@
-//! Custom app icon (#173): a picture of the user's in place of Limusic's.
+//! Custom app icon (#173): a picture of the user's in place of Vibratunes'.
 //!
 //! The file is the Tauri app's, `<data dir>/app-icon.png`, and its being there is the whole setting:
 //! an icon picked in that app is worn here from the first launch. The picture is copied rather than
@@ -20,13 +20,13 @@ use gpui::{App, ImageSource, RenderImage, Window};
 use image::{imageops, DynamicImage, ImageDecoder as _, ImageFormat, ImageReader, RgbaImage};
 use limusic_core::db::Db;
 
-/// Limusic's own, 64 px.
+/// Vibratunes' own, 64 px.
 const BUNDLED: &[u8] = include_bytes!("../../assets/icons/64x64.png");
 
 /// The most a side is kept at: the largest icon any system asks for.
 const KEPT: u32 = 512;
 
-/// The `stamp` of the icon the shortcuts and launchers were last given, empty for Limusic's own.
+/// The `stamp` of the icon the shortcuts and launchers were last given, empty for Vibratunes' own.
 const WORN_KEY: &str = "native_app_icon_worn";
 
 /// The user's icon, square, in the sizes drawn while the app runs.
@@ -87,7 +87,7 @@ pub enum Refused {
     Failed(String),
 }
 
-/// Take the picture at `src` as the app's icon, or with `None` go back to Limusic's. Decodes and
+/// Take the picture at `src` as the app's icon, or with `None` go back to Vibratunes'. Decodes and
 /// writes files: off the main thread, and [`apply`] on it after.
 pub fn choose(src: Option<&Path>, db: &Db) -> Result<(), Refused> {
     let failed = |e: std::io::Error| Refused::Failed(e.to_string());
@@ -317,7 +317,7 @@ mod shell {
     const SIZES: [u32; 5] = [32, 64, 128, 256, 512];
 
     /// The icon an entry named before ours, kept in the entry itself.
-    const WAS: &str = "X-Limusic-Icon=";
+    const WAS: &str = "X-Vibratunes-Icon=";
 
     /// Whether all of it was given.
     pub fn give(picked: Option<&Picked>, changed: bool) -> bool {
@@ -688,8 +688,8 @@ mod tests {
     #[test]
     fn a_launcher_entry_gets_the_icon_and_gives_it_back() {
         use super::shell::with_icon;
-        let entry = "[Desktop Entry]\nName=Limusic\nExec=/apps/limusic.AppImage %U\n\
-                     Icon=/apps/.icons/limusic\n\n[Desktop Action x]\nIcon=other\n";
+        let entry = "[Desktop Entry]\nName=Vibratunes\nExec=/apps/vibratunes.AppImage %U\n\
+                     Icon=/apps/.icons/vibratunes\n\n[Desktop Action x]\nIcon=other\n";
         let a = with_icon(entry, Some("/data/app-icon-a.png")).unwrap();
         assert!(a.contains("\nIcon=/data/app-icon-a.png\n"), "{a}");
         assert!(a.contains("\nIcon=other\n"), "{a}");

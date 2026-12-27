@@ -1,6 +1,6 @@
 //! Song notifications (#94): a system notification as a new song starts, behind Settings ▸
 //! General's `track_notifications` (the Tauri app's key and rule, `src-tauri/src/notify.rs`). The
-//! engine decides when a song notifies (`state.rs`); this decides whether a Limusic window has the
+//! engine decides when a song notifies (`state.rs`); this decides whether a Vibratunes window has the
 //! keyboard, and shows it.
 //!
 //! notify-rust, as the Tauri app, not GPUI's own `show_system_notification`: on Linux that leaves
@@ -33,13 +33,13 @@ static SHOWN: Mutex<Shown> = Mutex::new(Shown {
 
 /// The AppUserModelID toasts are filed under, registered in the user's registry on first use.
 #[cfg(windows)]
-const APP_ID: &str = "com.limusic.native";
+const APP_ID: &str = "com.vibratunes.app";
 
-/// A song started. Only while no Limusic window has the keyboard, unless the song started on its
+/// A song started. Only while no Vibratunes window has the keyboard, unless the song started on its
 /// own and the user asked for those too (`even_focused`).
 pub fn track_changed(title: &str, artists: &str, even_focused: bool, cx: &App) {
     if !even_focused && cx.active_window().is_some() {
-        tracing::debug!("notification skipped: a Limusic window has focus");
+        tracing::debug!("notification skipped: a Vibratunes window has focus");
         return;
     }
     let mut n = notify_rust::Notification::new();
@@ -56,15 +56,15 @@ pub fn track_changed(title: &str, artists: &str, even_focused: bool, cx: &App) {
         register_app_id();
         // Which app macOS files it under, set once a process. A binary outside a bundle (a dev
         // build) posts as Terminal.
-        // shortcut: on macOS a notification posted while Limusic is frontmost may stay hidden (the
+        // shortcut: on macOS a notification posted while Vibratunes is frontmost may stay hidden (the
         // Tauri app patches mac-notification-sys's delegate for that); matters only with "Also while
-        // using Limusic" on. Port `present_while_frontmost` if a tester misses them.
+        // using Vibratunes" on. Port `present_while_frontmost` if a tester misses them.
         #[cfg(target_os = "macos")]
         {
             let bundled = std::env::current_exe()
                 .is_ok_and(|p| p.to_string_lossy().contains(".app/Contents/MacOS/"));
             let _ = notify_rust::set_application(if bundled {
-                "com.limusic.native"
+                "com.vibratunes.app"
             } else {
                 "com.apple.Terminal"
             });

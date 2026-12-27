@@ -1,6 +1,6 @@
-# Limusic, the app
+# Vibratunes, the app
 
-The window of Limusic, drawn with [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui) (the UI
+The window of Vibratunes, drawn with [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui) (the UI
 framework Zed is built on) over the engine in `crates/core`: playback, accounts, library, settings.
 
 It replaced the Tauri app in 2.0. That one's code is in the history, up to the last `v1.6.0` tag,
@@ -19,7 +19,7 @@ Windows and macOS help most: nobody on the project develops there.
 
 ### Releases
 
-Every version is on the [releases page](https://github.com/SimoHypers/limusic/releases): the ones
+Every version is on the [releases page](https://github.com/2vil/vibratunes/releases): the ones
 for everyone (`v2.0.0`), and betas, tagged `native-v…` and marked Pre-release. Download your
 system's file and install it as the table below says. When a newer version comes out, the app offers
 it in a banner and in Settings, About, then downloads it, checks its signature, installs it the same
@@ -28,18 +28,18 @@ cannot write to, a test build's loose folder) links to the download instead.
 
 | System | What to do |
 |---|---|
-| Windows 10 or 11 (x64) | Run `limusic_…_x64-setup.exe`. SmartScreen will warn about an unknown app: More info, Run anyway. It installs for your user only, without an admin prompt, and adds Limusic to the Start menu. The sign-in window needs WebView2, which Windows 10 and 11 already have. |
-| macOS 15 or later (Apple Silicon) | Open `limusic_…_aarch64.dmg` and drag Limusic to Applications. It is not signed with an Apple certificate, so run `xattr -dr com.apple.quarantine "/Applications/Limusic.app"` once before the first start. |
-| Linux (x86_64, glibc 2.39 or newer) | The AppImage updates itself: `chmod +x limusic_…_amd64.AppImage` and run it, from a folder you can write to such as `~/Applications`. It needs libmpv 2 and WebKitGTK 4.1 (for the sign-in window); started without libmpv, it says which package to install. Or install `limusic_…_amd64.deb` (Ubuntu 24.04, Debian 13 or newer: `sudo apt install ./limusic_…_amd64.deb`) or `.rpm` (Fedora 40 or newer: `sudo dnf install ./limusic-….rpm`), which bring those libraries with them. A package does not update itself: the app tells you when a new one is out, and you install it the same way. |
+| Windows 10 or 11 (x64) | Run `vibratunes_…_x64-setup.exe`. SmartScreen will warn about an unknown app: More info, Run anyway. It installs for your user only, without an admin prompt, and adds Vibratunes to the Start menu. The sign-in window needs WebView2, which Windows 10 and 11 already have. |
+| macOS 15 or later (Apple Silicon) | Open `vibratunes_…_aarch64.dmg` and drag Vibratunes to Applications. It is not signed with an Apple certificate, so run `xattr -dr com.apple.quarantine "/Applications/Vibratunes.app"` once before the first start. |
+| Linux (x86_64, glibc 2.39 or newer) | The AppImage updates itself: `chmod +x vibratunes_…_amd64.AppImage` and run it, from a folder you can write to such as `~/Applications`. It needs libmpv 2 and WebKitGTK 4.1 (for the sign-in window); started without libmpv, it says which package to install. Or install `vibratunes_…_amd64.deb` (Ubuntu 24.04, Debian 13 or newer: `sudo apt install ./vibratunes_…_amd64.deb`) or `.rpm` (Fedora 40 or newer: `sudo dnf install ./vibratunes-….rpm`), which bring those libraries with them. A package does not update itself: the app tells you when a new one is out, and you install it the same way. |
 
 ### Test builds
 
 Every push to `dev` builds the same installers for Linux, Windows and macOS. Open
-[Actions, "Native app"](https://github.com/SimoHypers/limusic/actions/workflows/native.yml), or
-["Native app (macOS)"](https://github.com/SimoHypers/limusic/actions/workflows/native-macos.yml) for
+[Actions, "Native app"](https://github.com/2vil/vibratunes/actions/workflows/native.yml), or
+["Native app (macOS)"](https://github.com/2vil/vibratunes/actions/workflows/native-macos.yml) for
 a Mac, pick the newest green run, and download your system's file under Artifacts (you need to be
-signed in to GitHub): `limusic-native-windows-setup`, `limusic-native-macos` (the .dmg),
-`limusic-native-linux` (the AppImage), `limusic-native-linux-deb` or `limusic-native-linux-rpm`. Pull
+signed in to GitHub): `vibratunes-native-windows-setup`, `vibratunes-native-macos` (the .dmg),
+`vibratunes-native-linux` (the AppImage), `vibratunes-native-linux-deb` or `vibratunes-native-linux-rpm`. Pull
 requests get their own builds the same way.
 
 These are test builds of every change, before it reaches a release. An Actions artifact comes as
@@ -49,11 +49,11 @@ any other copy does.
 
 ### Before you run it
 
-- **It uses your real Limusic profile:** library, accounts, history, settings.
-- **Quit Limusic first.** Two copies never run at the same time: start one while another is open and
+- **It uses your real Vibratunes profile:** library, accounts, history, settings.
+- **Quit Vibratunes first.** Two copies never run at the same time: start one while another is open and
   the open one comes to the front instead.
 - **To keep your profile out of it** on Linux, give it a separate folder:
-  `XDG_DATA_HOME=$HOME/limusic-native-test LIMUSIC_MULTI=1 ./limusic-native`. You start signed
+  `XDG_DATA_HOME=$HOME/vibratunes-native-test LIMUSIC_MULTI=1 ./limusic-native`. You start signed
   out with an empty library.
 
 ## What to test
@@ -73,11 +73,11 @@ The most useful reports right now are from Windows and macOS. Even "it doesn't o
 **Where to report:** the bug form, or Discord. Say your system, the
 version from Settings, About (a test build ends in its commit, such as `+22c54427`), your graphics
 card, what you did and what happened. Attach the log if something failed:
-`limusic-native.log` in
+`vibratunes-native.log` in
 
-- Windows: `%APPDATA%\com.limusic.desktop\`
-- macOS: `~/Library/Application Support/com.limusic.desktop/`
-- Linux: `~/.local/share/com.limusic.desktop/`
+- Windows: `%APPDATA%\com.vibratunes.app\`
+- macOS: `~/Library/Application Support/com.vibratunes.app/`
+- Linux: `~/.local/share/com.vibratunes.app/`
 
 The log can contain your account name and what you played, so read it before posting it.
 
@@ -87,8 +87,8 @@ You need Rust (stable, through [rustup](https://rustup.rs)) and git. The first b
 (about 30 minutes and 7 GB): V8 and GPUI are big.
 
 ```bash
-git clone https://github.com/SimoHypers/limusic.git
-cd limusic
+git clone https://github.com/2vil/vibratunes.git
+cd vibratunes
 git switch dev
 ```
 
@@ -168,7 +168,7 @@ rebuilds everything.
 
 | Variable | What it does |
 |---|---|
-| `LIMUSIC_MULTI=1` | Lets it start while another Limusic is running (pair it with its own `XDG_DATA_HOME` on Linux) |
+| `LIMUSIC_MULTI=1` | Lets it start while another Vibratunes is running (pair it with its own `XDG_DATA_HOME` on Linux) |
 | `LIMUSIC_FRAME_PROBE=1` | Logs what each frame costs to build, lay out and paint (D6) |
 | `LIMUSIC_PROXY=socks5://host:port` | Sends every request through a proxy for one run |
 | `RUST_LOG=...` | The log filter (the default is `info,limusic_native=debug,limusic_core=debug`) |
@@ -202,7 +202,7 @@ Rules that hold for every change:
 - Pull requests that bundle several unrelated changes, or that were generated and never run, are
   closed. Using an AI tool is fine; [AGENTS.md](AGENTS.md) is written for it.
 
-New feature ideas go to [Ideas](https://github.com/SimoHypers/limusic/discussions/categories/ideas).
+New feature ideas go to [Ideas](https://github.com/2vil/vibratunes/discussions/categories/ideas).
 
 ## Files in this folder
 

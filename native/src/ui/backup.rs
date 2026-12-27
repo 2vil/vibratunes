@@ -95,7 +95,7 @@ pub(super) fn open(mode: Mode, file: Option<PathBuf>, window: &mut Window, cx: &
     });
 }
 
-/// The window's drop: a Limusic backup opens the restore on it. `false` for anything else, which
+/// The window's drop: a Vibratunes backup opens the restore on it. `false` for anything else, which
 /// the Spotify import looks at next.
 pub(super) fn dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut App) -> bool {
     let Some(path) = paths.paths().iter().find(|p| is_backup(p)).cloned() else { return false };
@@ -265,7 +265,7 @@ impl BackupDialog {
     }
 
     fn export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let name = format!("limusic-backup-{}.json", chrono::Local::now().format("%Y-%m-%d"));
+        let name = format!("vibratunes-backup-{}.json", chrono::Local::now().format("%Y-%m-%d"));
         let dir = dirs::document_dir().or_else(dirs::home_dir).unwrap_or_else(|| ".".into());
         let target = cx.prompt_for_new_path(&dir, Some(&name));
         let kinds: Vec<String> = self.picked.iter().map(|k| k.to_string()).collect();

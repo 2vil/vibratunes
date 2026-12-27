@@ -1944,7 +1944,7 @@ mod tests {
         assert_eq!(r.note.as_deref(), Some("fixed the second verse"));
         let l = r.lyrics.unwrap();
         assert!(l.synced && l.lines[0].words.as_ref().unwrap().len() == 2);
-        assert_eq!(l.source, "Limusic");
+        assert_eq!(l.source, "Vibratunes");
         assert!(parse_revision(json!({"revision": 1})).is_none());
         // A revision whose lines are empty has no lyric to show, but still reads.
         let empty = json!({"revision": 1, "video_id": "AAAAAAAAAAA", "status": "pending",

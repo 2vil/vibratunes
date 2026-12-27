@@ -490,7 +490,7 @@ impl Settings {
     }
 
     /// Discord's "Listening to" card, in Discord's own colours: a picture of another app, so the
-    /// Limusic theme would make it less true, not more. The same for its English strings.
+    /// Vibratunes theme would make it less true, not more. The same for its English strings.
     fn card(
         &self,
         track: &Track,
