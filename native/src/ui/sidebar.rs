@@ -1209,7 +1209,7 @@ impl Sidebar {
                     .font_family(crate::theme::heading())
                     .text_lg()
                     .font_weight(FontWeight::BOLD)
-                    .child("Limusic"),
+                    .child(crate::APP_NAME),
             )
             .children(on("customize").then(|| {
                 Self::tool(
@@ -1220,17 +1220,6 @@ impl Sidebar {
                     muted,
                     cx,
                     |_, window, cx| open_customize(Tab::Sidebar, window, cx),
-                )
-            }))
-            .children(on("discord").then(|| {
-                Self::tool(
-                    "sb-discord",
-                    "DiscordIcon",
-                    t("nav.discord"),
-                    None,
-                    muted,
-                    cx,
-                    |_, _, cx| cx.open_url(super::settings::DISCORD_URL),
                 )
             }))
             .children(on("theme").then(|| {

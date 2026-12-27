@@ -9,8 +9,8 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "Limusic"
-      VALUE "ProductName", "Limusic"
+      VALUE "FileDescription", "Vibratunes"
+      VALUE "ProductName", "Vibratunes"
     END
   END
   BLOCK "VarFileInfo"

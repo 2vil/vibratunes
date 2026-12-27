@@ -18,9 +18,9 @@ use base64::Engine as _;
 
 /// The channel's manifest: the `native` prerelease, moved to each release as it is published. Not
 /// the Latest release's own `latest.json`: that one is the classic app's (D142).
-const MANIFEST: &str = "https://github.com/SimoHypers/limusic/releases/download/native/latest.json";
-/// The Tauri app's updater key: every Limusic build is signed with it.
-const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk0MENDMzA1NUFGMDI0NTQKUldSVUpQQmFCY01NbENPbW9XOTRvVU9YQ2lCQytOU2RyeDhHNFhkWHlNc1dITkFmbkd1ZTBlM1gK";
+const MANIFEST: &str = "https://github.com/2vil/vibratunes/releases/download/native/latest.json";
+/// The Tauri app's updater key: every Vibratunes build is signed with it.
+const PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERDNENCNkQ4MEVFNTgxMjgKUldRb2dlVU8yTFpNM1BNN0RHVDk4b1kzdkJBK3NlNTYvWk15Rlk4Y2VzcW9LT0R1VXoxVElEelQK";
 /// Beside the AppImage or the `.app`, what the update is written or unpacked into before the swap.
 #[cfg_attr(windows, allow(dead_code))]
 const NEW: &str = ".limusic-new";
@@ -31,11 +31,13 @@ const OLD: &str = ".limusic-old";
 const RELAUNCH: &str = "LIMUSIC_RELAUNCH";
 /// The classic (Tauri) app's own channel: its latest release, under the bare `<os>-<arch>` keys.
 const CLASSIC_MANIFEST: &str =
-    "https://github.com/SimoHypers/limusic/releases/latest/download/latest.json";
+    "https://github.com/2vil/vibratunes/releases/latest/download/latest.json";
 /// The classic app's downloads, for a copy that cannot put it in its own place.
-pub const CLASSIC_PAGE: &str = "https://github.com/SimoHypers/limusic/releases/latest";
+pub const CLASSIC_PAGE: &str = "https://github.com/2vil/vibratunes/releases/latest";
+/// Every update has to come from this fork's own releases: upstream Limusic is not ours to install.
+const RELEASE_DOWNLOAD: &str = "https://github.com/2vil/vibratunes/releases/download/";
 /// The shared row the classic app reads at its start to hand its launches to this app (D119):
-/// written by its Try the new Limusic, deleted by Back to the classic app.
+/// written by its Try the new Vibratunes, deleted by Back to the classic app.
 pub const FRONT_KEY: &str = "native_front";
 /// What starts this copy, for that hand-over: the AppImage, the `.app` or the exe.
 pub const EXE_KEY: &str = "native_exe";
@@ -72,7 +74,7 @@ impl Update {
 /// A beta's tag is `native-v<version>`, a stable release's `v<version>` (native-release.yml).
 pub fn release_page(version: &str) -> String {
     let kind = if version.contains('-') { "native-v" } else { "v" };
-    format!("https://github.com/SimoHypers/limusic/releases/tag/{kind}{version}")
+    format!("https://github.com/2vil/vibratunes/releases/tag/{kind}{version}")
 }
 
 /// The version a release's tag names, when it is one of this app's: the classic app's end at 1.x.
@@ -148,7 +150,7 @@ pub async fn release_notes(need: Option<String>) -> Result<Vec<Notes>, String> {
     // shortcut: one page, GitHub's largest (100), shared with the Tauri app's releases and RCs; the
     // oldest previews drop off it in time. Page through if older notes are ever missed.
     let body = limusic_core::http::client()
-        .get("https://api.github.com/repos/SimoHypers/limusic/releases?per_page=100")
+        .get("https://api.github.com/repos/2vil/vibratunes/releases?per_page=100")
         .header("User-Agent", user_agent())
         .header("Accept", "application/vnd.github+json")
         .timeout(Duration::from_secs(20))
@@ -185,20 +187,31 @@ fn native_notes(list: &serde_json::Value) -> Vec<Notes> {
 }
 
 fn user_agent() -> String {
-    format!("Limusic/{} (https://github.com/SimoHypers/limusic)", env!("CARGO_PKG_VERSION"))
+    format!("Vibratunes/{} (https://github.com/2vil/vibratunes)", env!("CARGO_PKG_VERSION"))
 }
 
 /// Asks the channel, and with `beta` its list of betas too. `LIMUSIC_UPDATE_MANIFEST` points it
 /// elsewhere for a test; the signature is still checked against the real key.
 pub async fn check(beta: bool) -> Result<Option<Update>, String> {
-    let url = std::env::var("LIMUSIC_UPDATE_MANIFEST").unwrap_or_else(|_| MANIFEST.into());
+    // A test points the app at its own machine; the production channel is pinned to our releases.
+    let (url, pinned) = match std::env::var("LIMUSIC_UPDATE_MANIFEST") {
+        Ok(url) => (url, false),
+        Err(_) => (MANIFEST.to_owned(), true),
+    };
+    let allow = |offer: Option<Update>| match offer {
+        Some(update) if pinned => trusted(update).map(Some),
+        offer => Ok(offer),
+    };
     let (current, platform) = (env!("CARGO_PKG_VERSION"), platform());
-    let stable = pick(&fetch(&url).await?, current, &platform);
+    let stable = pick(&fetch(&url).await?, current, &platform).and_then(allow);
     if !beta {
         return stable;
     }
-    let betas = fetch(&beta_manifest(&url)).await;
-    newest(stable, betas.and_then(|m| pick(&m, current, &platform)))
+    let betas = fetch(&beta_manifest(&url))
+        .await
+        .and_then(|m| pick(&m, current, &platform))
+        .and_then(allow);
+    newest(stable, betas)
 }
 
 /// The list of betas, beside the channel's own.
@@ -225,14 +238,27 @@ fn newest(
     }
 }
 
+/// Refuses an offer that does not download from this fork's own release assets.
+fn trusted(update: Update) -> Result<Update, String> {
+    if !update.url.starts_with(RELEASE_DOWNLOAD) {
+        return Err(format!("{} is not a Vibratunes release", update.url));
+    }
+    Ok(update)
+}
+
 /// The classic app's newest release for this system, older than this build by design: Back to the
-/// classic app takes whatever its channel names.
+/// classic app takes whatever its channel names, as long as it is this fork's 1.x app.
 pub async fn classic() -> Result<Update, String> {
     let os = match std::env::consts::OS {
         "macos" => "darwin",
         os => os,
     };
-    entry(&fetch(CLASSIC_MANIFEST).await?, &format!("{os}-{}", std::env::consts::ARCH))
+    let update = trusted(entry(&fetch(CLASSIC_MANIFEST).await?, &format!("{os}-{}", std::env::consts::ARCH))?)?;
+    let version = semver::Version::parse(&update.version).map_err(|e| e.to_string())?;
+    if version.major != 1 {
+        return Err(format!("{} is not a classic 1.x release", update.version));
+    }
+    Ok(update)
 }
 
 async fn fetch(manifest: &str) -> Result<serde_json::Value, String> {
@@ -368,18 +394,17 @@ pub fn classic_beside() -> Option<PathBuf> {
     {
         let home = dirs::home_dir().map(|h| h.join("Applications"));
         [Some(PathBuf::from("/Applications")), home].into_iter().flatten().find_map(|dir| {
-            let app = dir.join("limusic").with_extension("app");
+            let app = dir.join("vibratunes").with_extension("app");
             let plist = std::fs::read_to_string(app.join("Contents/Info.plist")).ok()?;
-            // Ours may sit at the same path: macOS ignores case, and it is Limusic.app (D141).
-            let ours = plist_exe(&plist) == Some("limusic-native");
-            (!ours && plist.contains("com.limusic.desktop")).then_some(app)
+            // Ours may sit at the same path: macOS ignores case, and it is Vibratunes.app (D141).
+            (is_classic_bundle(&plist)).then_some(app)
         })
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
-        // Our own package keeps limusic-app as a link to this app (packages.sh).
+        // Our own package keeps vibratunes as a link to this app (packages.sh).
         let classic = |p: &PathBuf| p.canonicalize().is_ok_and(|p| !p.ends_with("limusic-native"));
-        ["/usr/bin/limusic-app", "/usr/bin/limusic"].iter().map(PathBuf::from).find(classic)
+        ["/usr/bin/vibratunes"].iter().map(PathBuf::from).find(classic)
     }
 }
 
@@ -394,7 +419,7 @@ pub fn classic_windows(all_users: bool) -> Option<PathBuf> {
         RegGetValueW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
     };
     let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
-    let key = wide(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\limusic");
+    let key = wide(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\vibratunes");
     // Split so the icon test does not read it as one of ours.
     let value = wide(concat!("Display", "Icon"));
     let roots = [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE];
@@ -533,6 +558,12 @@ fn install_bundle(app: &Path, exe_name: Option<&str>, archive: &[u8]) -> Result<
     result
 }
 
+/// A classic Vibratunes bundle, not this app's own sharing the same path on case-insensitive disks.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn is_classic_bundle(plist: &str) -> bool {
+    plist.contains("com.vibratunes.app") && plist_exe(plist) != Some("limusic-native")
+}
+
 /// The binary an XML Info.plist names (`CFBundleExecutable`), as both apps' bundles carry it.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn plist_exe(plist: &str) -> Option<&str> {
@@ -656,7 +687,7 @@ pub fn start_after(mut args: impl Iterator<Item = std::ffi::OsString>) {
     let _ = Command::new(program).args(args).spawn();
 }
 
-/// In a copy the classic app started on its way out (Try the new Limusic): wait for that copy to
+/// In a copy the classic app started on its way out (Try the new Vibratunes): wait for that copy to
 /// exit, so the single-instance name and the profile are free. At most 20 s, as `wait_for_parent`.
 /// The variable is dropped so nothing this copy starts waits on that pid again.
 pub fn wait_for_switch() {
@@ -907,45 +938,74 @@ mod tests {
     }
 
     #[test]
+    fn only_this_forks_releases_are_trusted() {
+        let good = Update {
+            version: "2.0.0".into(),
+            url: "https://github.com/2vil/vibratunes/releases/download/v2.0.0/vibratunes_2.0.0_amd64.AppImage".into(),
+            signature: "s".into(),
+        };
+        assert!(trusted(good).is_ok());
+        for url in [
+            "https://github.com/SimoHypers/limusic/releases/download/v1.6.0/limusic_1.6.0_amd64.AppImage",
+            "https://github.com/2vil/vibratunes/releases/download/native/../other",
+            "https://2vil.github.io/vibratunes/app.AppImage",
+        ] {
+            let bad = Update { version: "1.6.0".into(), url: url.into(), signature: "s".into() };
+            assert!(trusted(bad).is_err(), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_classic_bundle_is_vibratunes_not_ours() {
+        let classic = "<key>CFBundleIdentifier</key><string>com.vibratunes.app</string>\
+                       <key>CFBundleExecutable</key><string>vibratunes-app</string>";
+        assert!(is_classic_bundle(classic));
+        let ours = "<key>CFBundleIdentifier</key><string>com.vibratunes.app</string>\
+                    <key>CFBundleExecutable</key><string>limusic-native</string>";
+        assert!(!is_classic_bundle(ours));
+        assert!(!is_classic_bundle("<key>CFBundleIdentifier</key><string>com.limusic.desktop</string>"));
+    }
+
+    #[test]
     fn the_classic_build_is_taken_whatever_its_version() {
         let m = serde_json::json!({
-            "version": "1.6.0",
+            "version": "1.2.1",
             "platforms": {
-                "linux-x86_64": { "url": "https://x/limusic.AppImage", "signature": "s" },
-                "darwin-aarch64": { "url": "https://x/limusic.app.tar.gz", "signature": "s" },
+                "linux-x86_64": { "url": "https://x/vibratunes_1.2.1_amd64.AppImage", "signature": "s" },
+                "darwin-aarch64": { "url": "https://x/vibratunes_1.2.1_aarch64.app.tar.gz", "signature": "s" },
             }
         });
         let up = entry(&m, "linux-x86_64").unwrap();
-        assert_eq!((up.version.as_str(), up.url.as_str()), ("1.6.0", "https://x/limusic.AppImage"));
+        assert_eq!((up.version.as_str(), up.url.as_str()), ("1.2.1", "https://x/vibratunes_1.2.1_amd64.AppImage"));
         assert!(entry(&m, "windows-x86_64").is_err(), "a missing build says so");
         assert_eq!(pick(&m, "2.0.0-beta.1", "linux-x86_64"), Ok(None), "updates never go back");
     }
 
     #[test]
     fn a_plist_names_its_binary() {
-        let plist = "<dict>\n\t<key>CFBundleExecutable</key>\n\t<string>limusic</string>\n</dict>";
-        assert_eq!(plist_exe(plist), Some("limusic"));
+        let plist = "<dict>\n\t<key>CFBundleExecutable</key>\n\t<string>vibratunes-app</string>\n</dict>";
+        assert_eq!(plist_exe(plist), Some("vibratunes-app"));
         assert_eq!(plist_exe("<key>CFBundleExecutable</key><string> </string>"), None);
-        assert_eq!(plist_exe("<key>CFBundleName</key><string>Limusic</string>"), None);
+        assert_eq!(plist_exe("<key>CFBundleName</key><string>Vibratunes</string>"), None);
     }
 
     #[cfg(unix)]
     #[test]
     fn the_classic_bundle_goes_in_by_the_binary_its_plist_names() {
         let dir = scratch("classic-bundle");
-        let app = dir.join("Limusic Native.app");
+        let app = dir.join("Vibratunes.app");
         std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
         std::fs::write(app.join("Contents/MacOS/limusic-native"), "native").unwrap();
-        let plist: &[u8] = b"<key>CFBundleExecutable</key><string>limusic</string>";
-        let lying = bundle("limusic.app", &[("Contents/Info.plist", plist)]);
+        let plist: &[u8] = b"<key>CFBundleExecutable</key><string>vibratunes-app</string>";
+        let lying = bundle("vibratunes.app", &[("Contents/Info.plist", plist)]);
         assert!(install_bundle(&app, None, &lying).is_err(), "no binary where the plist says");
         assert_eq!(read(app.join("Contents/MacOS/limusic-native")), "native");
         let classic = bundle(
-            "limusic.app",
-            &[("Contents/Info.plist", plist), ("Contents/MacOS/limusic", b"classic")],
+            "vibratunes.app",
+            &[("Contents/Info.plist", plist), ("Contents/MacOS/vibratunes-app", b"classic")],
         );
         install_bundle(&app, None, &classic).unwrap();
-        assert_eq!(read(app.join("Contents/MacOS/limusic")), "classic");
+        assert_eq!(read(app.join("Contents/MacOS/vibratunes-app")), "classic");
         assert!(beside(&app, OLD).exists(), "the waiter deletes it once we have quit");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -956,7 +1016,7 @@ mod tests {
     #[test]
     fn the_waiter_starts_the_classic_app_after_we_exit() {
         let dir = scratch("waiter");
-        let (leftover, started) = (dir.join("Limusic.app.limusic-old"), dir.join("started"));
+        let (leftover, started) = (dir.join("Vibratunes.app.limusic-old"), dir.join("started"));
         std::fs::create_dir(&leftover).unwrap();
         let mut us = Command::new("sleep").arg("0.5").spawn().unwrap();
         let mut waiter = Command::new("/bin/sh")

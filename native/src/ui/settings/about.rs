@@ -1,4 +1,4 @@
-//! Settings ▸ About: what Limusic is and which version this is, where to get help or chip in, the
+//! Settings ▸ About: what Vibratunes is and which version this is, where to get help or chip in, the
 //! diagnostics a bug report needs, and the bug form.
 
 use gpui::{
@@ -18,8 +18,6 @@ use super::{redraw, Settings};
 use crate::i18n::{t, tf};
 use crate::theme;
 
-/// The sidebar's Discord button opens it too.
-pub(in crate::ui) const DISCORD_URL: &str = "https://discord.gg/jWWydPV3FF";
 const KOFI_URL: &str = "https://ko-fi.com/simohypers";
 
 impl Settings {
@@ -106,15 +104,6 @@ impl Settings {
             Section::new(
                 "settings.sections.support",
                 vec![
-                    Row::new("settings.about.discord")
-                        .hint("settings.about.discord_hint")
-                        .tall()
-                        .control(link(
-                            "about-discord",
-                            "DiscordIcon",
-                            t("settings.about.discord_button"),
-                            DISCORD_URL,
-                        )),
                     Row::new("settings.about.kofi")
                         .hint("settings.about.kofi_hint")
                         .tall()
@@ -308,7 +297,7 @@ fn copy_diagnostics(cx: &mut App) {
 }
 
 fn save_diagnostics(cx: &mut App) {
-    let name = format!("limusic-diagnostics-{}.txt", chrono::Local::now().format("%Y-%m-%d"));
+    let name = format!("vibratunes-diagnostics-{}.txt", chrono::Local::now().format("%Y-%m-%d"));
     let dir = dirs::download_dir().or_else(dirs::home_dir).unwrap_or_else(|| ".".into());
     let target = cx.prompt_for_new_path(&dir, Some(&name));
     cx.spawn(async move |cx| {
@@ -339,7 +328,7 @@ fn bug_form(version: &str, system: &str) -> String {
             .collect::<String>()
     };
     format!(
-        "https://github.com/SimoHypers/limusic/issues/new?template=bug_report.yml&version={}&system={}",
+        "https://github.com/2vil/vibratunes/issues/new?template=bug_report.yml&version={}&system={}",
         q(version),
         q(system)
     )

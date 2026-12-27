@@ -78,7 +78,7 @@ fn button_label(kind: &str) -> &'static str {
         "listen" => "Listen on YouTube Music",
         "album" => "View album",
         "artist" => "View artist",
-        _ => "Get Limusic",
+        _ => "Get Vibratunes",
     }
 }
 
@@ -509,7 +509,7 @@ impl Settings {
         let app = Some(self.rpc_str("app_name"))
             .map(|n| n.trim().to_owned())
             .filter(|n| !n.is_empty())
-            .unwrap_or_else(|| "Limusic".into());
+            .unwrap_or_else(|| "Vibratunes".into());
         let line1_slot = self.rpc_str("line1");
         let line1 =
             card_text(&line1_slot, track).or_else(|| track.title.clone()).unwrap_or_default();
@@ -732,7 +732,7 @@ impl Settings {
         let app = Some(self.rpc_str("app_name"))
             .map(|n| n.trim().to_owned())
             .filter(|n| !n.is_empty())
-            .unwrap_or_else(|| "Limusic".into());
+            .unwrap_or_else(|| "Vibratunes".into());
         let line1 = card_text(&self.rpc_str("line1"), track).or_else(|| track.title.clone());
         let status = if self.rpc_on("hide_details") {
             app

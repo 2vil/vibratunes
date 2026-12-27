@@ -61,7 +61,7 @@ const POS_KEY: &str = "native_mini_position";
 /// Inset from the screen's corner the first time it opens.
 const MARGIN: f32 = 24.;
 /// The Tauri app's title, untranslated on purpose: a compositor rule matches it (#362).
-const TITLE: &str = "Limusic Mini Player";
+const TITLE: &str = "Vibratunes Mini Player";
 /// How long the lyrics take to glide to the next line.
 const LYRIC_GLIDE: Duration = Duration::from_millis(500);
 

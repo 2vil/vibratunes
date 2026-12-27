@@ -1,5 +1,5 @@
-//! Windows: the classic (Tauri) app goes away once this one has proved it runs. The setup installs
-//! beside it, in a folder of its own, so without this people keep two Limusics.
+//! Windows: the classic (Tauri) Vibratunes app goes away once this one has proved it runs. The setup installs
+//! beside it, in a folder of its own, so without this people keep two Vibratunes.
 //!
 //! Not the setup's job: a copy that cannot start must leave the classic app working. It goes on the
 //! second start whose window stayed up ([`after_start`]). Its profile is this app's too and stays.

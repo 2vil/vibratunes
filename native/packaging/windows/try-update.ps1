@@ -5,7 +5,7 @@
 # 1. Install an older build (a test build's limusic-native-setup.exe from Actions).
 # 2. Download the draft's limusic-native-<version>-windows-x86_64-setup.exe and its .sig into one
 #    folder (drafts are visible to the repository's maintainers only).
-# 3. Quit Limusic, then from that folder:
+# 3. Quit Vibratunes, then from that folder:
 #      powershell -ExecutionPolicy Bypass -File try-update.ps1 <setup.exe> <version>
 #    The app opens; Install in the banner (about 10 s after launch) or in Settings, About updates it.
 #    Press Enter here once the new version is open, to stop the local server.
@@ -18,8 +18,10 @@ $setupPath = (Resolve-Path $Setup).Path
 $dir = Split-Path -Parent $setupPath
 $name = Split-Path -Leaf $setupPath
 $sig = (Get-Content -Raw "$setupPath.sig").Trim()
-$exe = Join-Path $env:LOCALAPPDATA 'Programs\Limusic Native\limusic-native.exe'
-if (-not (Test-Path $exe)) { throw "Limusic is not installed at $exe" }
+$exe = Join-Path $env:LOCALAPPDATA 'Programs\Vibratunes Native\limusic-native.exe'
+# An update keeps the folder an older build installed into.
+if (-not (Test-Path $exe)) { $exe = Join-Path $env:LOCALAPPDATA 'Programs\Limusic Native\limusic-native.exe' }
+if (-not (Test-Path $exe)) { throw "Vibratunes is not installed" }
 
 # The channel's manifest, pointing at this machine. Written without a byte order mark, which the
 # app's JSON reader refuses.

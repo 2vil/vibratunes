@@ -1,4 +1,4 @@
-//! Limusic on GPUI: the same engine as the Tauri app (`crates/core`), drawn natively instead of in
+//! Vibratunes on GPUI: the same engine as the Tauri app (`crates/core`), drawn natively instead of in
 //! a webview. It shares the Tauri app's profile (data dir, SQLite, accounts), so the two never run
 //! at once: each claims the same single-instance name and hands a second launch to the one running.
 
@@ -51,9 +51,8 @@ pub fn uptime() -> Option<std::time::Duration> {
 }
 
 /// What users read as this app's name: window title, About, tray, notifications (D121). The ids
-/// stay `limusic-native` (binary, install folder, bundle id, app id), so an installed alpha updates
-/// in place.
-pub const APP_NAME: &str = "Limusic";
+/// stay `limusic-native` (binary, install folder, app id), so an installed alpha updates in place.
+pub const APP_NAME: &str = "Vibratunes";
 
 /// The windows' app id, and the name of the package's `.desktop` file and icon, which is how a Linux
 /// desktop finds both from a window.
@@ -61,7 +60,7 @@ pub const APP_ID: &str = "limusic-native";
 
 /// The Tauri app's `app_data_dir()`: `<data dir>/<identifier>` on every platform.
 pub fn data_dir() -> std::path::PathBuf {
-    dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("com.limusic.desktop")
+    dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("com.vibratunes.app")
 }
 
 // The app menu's only item: quit. macOS-only, like the windowless state it covers (below).
@@ -109,7 +108,7 @@ fn main() {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     // Started by an update: the copy it replaces still holds the profile until it exits.
     update::wait_for_parent();
-    // Started by the classic app's Try the new Limusic, which may not have exited yet.
+    // Started by the classic app's Try the new Vibratunes, which may not have exited yet.
     update::wait_for_switch();
     // First: a running copy of either app owns the profile, and gets this launch instead.
     // `LIMUSIC_MULTI=1` lifts the guard, as in the Tauri app (pair it with another XDG_DATA_HOME).
@@ -128,7 +127,7 @@ fn main() {
     #[cfg(target_os = "linux")]
     cosmic_text::FontSystem::preload(data_dir.join("system-fonts.list"));
     // `limusic-native <link>` opens it once the window is up (#348), through the same channel a
-    // second launch and a `limusic://` open use. Skipped in the copy an update starts: that one
+    // second launch and a `vibratunes://` or `limusic://` open use. Skipped in the copy an update starts: that one
     // replays the old argv, and the link it was opened with has already played.
     let mut args: Vec<String> =
         std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
@@ -147,7 +146,7 @@ fn main() {
     // Last.fm's keys, read once: the environment, the Tauri app's `<config dir>/lastfm.keys`, then
     // what the build baked in. Unread, Last.fm says it isn't set up, whatever the build carries.
     limusic_core::lastfm::init_keys(
-        &dirs::config_dir().map_or_else(|| data_dir.clone(), |d| d.join("com.limusic.desktop")),
+        &dirs::config_dir().map_or_else(|| data_dir.clone(), |d| d.join("com.vibratunes.app")),
     );
     let db = boot::open_db(&data_dir).unwrap_or_else(|f| fatal(f));
     // The Tauri app's look, once, before anything reads a setting or a font.
@@ -189,7 +188,7 @@ fn main() {
     // the window (`applicationShouldHandleReopen`, `ui::close_main`).
     #[cfg(target_os = "macos")]
     app.on_reopen(|cx| ui::show_main(cx));
-    // macOS: a `limusic://` open arrives as an Apple Event rather than in argv (the Tauri app's
+    // macOS: a `vibratunes://` open arrives as an Apple Event rather than in argv (the Tauri app's
     // `RunEvent::Opened`), and can be there before the window is: the channel holds it, as it
     // holds a link at launch.
     #[cfg(target_os = "macos")]
@@ -278,8 +277,8 @@ mod single_instance {
 
     use crate::front::Msg;
 
-    const NAME: &str = "com.limusic.desktop.SingleInstance";
-    const PATH: &str = "/com/limusic/desktop/SingleInstance";
+    const NAME: &str = "com.vibratunes.app.SingleInstance";
+    const PATH: &str = "/com/vibratunes/app/SingleInstance";
 
     struct Handoff(UnboundedSender<Msg>);
 
@@ -307,7 +306,7 @@ mod single_instance {
         match built {
             Ok(conn) => Ok(Some(conn)),
             Err(zbus::Error::NameTaken) => {
-                eprintln!("Limusic is already running; showing it instead.");
+                eprintln!("Vibratunes is already running; showing it instead.");
                 if let Ok(conn) = Connection::session() {
                     let argv: Vec<String> = std::env::args().collect();
                     let cwd = std::env::current_dir().unwrap_or_default();
@@ -352,7 +351,7 @@ mod single_instance {
     use crate::front::Msg;
     use crate::handoff_args;
 
-    const ID: &str = "com.limusic.desktop";
+    const ID: &str = "com.vibratunes.app";
     /// The plugin's tag on its `WM_COPYDATA`.
     const TAG: usize = 1542;
 
@@ -380,7 +379,7 @@ mod single_instance {
         let err = unsafe { GetLastError() };
         // Access denied: a copy running as administrator holds it.
         if err == ERROR_ALREADY_EXISTS || (held.is_null() && err == ERROR_ACCESS_DENIED) {
-            eprintln!("Limusic is already running; showing it instead.");
+            eprintln!("Vibratunes is already running; showing it instead.");
             let hwnd = unsafe { FindWindowW(class.as_ptr(), title.as_ptr()) };
             if !hwnd.is_null() {
                 let cwd = std::env::current_dir().unwrap_or_default();
@@ -479,7 +478,7 @@ mod single_instance {
     use crate::front::Msg;
     use crate::handoff_args;
 
-    const SOCKET: &str = "/tmp/com_limusic_desktop_si.sock";
+    const SOCKET: &str = "/tmp/com_vibratunes_app_si.sock";
 
     /// Another copy listens on the socket: it was told to show itself, and this one should exit.
     pub struct Taken;
@@ -525,7 +524,7 @@ mod single_instance {
 
     /// Tells the copy listening on `stream` to show itself, as the Tauri plugin does.
     fn hand_off(mut stream: UnixStream) -> Taken {
-        eprintln!("Limusic is already running; showing it instead.");
+        eprintln!("Vibratunes is already running; showing it instead.");
         let cwd = std::env::current_dir().unwrap_or_default();
         let args: Vec<String> = std::env::args().collect();
         let _ = write!(stream, "{}\0\0{}", cwd.to_string_lossy(), args.join("\0"));
