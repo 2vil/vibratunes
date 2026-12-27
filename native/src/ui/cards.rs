@@ -453,6 +453,35 @@ fn item_menu_with(
             Rc::new(move |cx| nav::start_radio(cx, kind, id.clone(), Some(name.clone()))),
         ));
     }
+    if !local && item.id != ON_REPEAT_ID {
+        match item.kind {
+            "playlist" => {
+                let (id, title) = (item.id.clone(), item.title.clone());
+                menu = menu.item(entry(
+                    t("download.download_playlist"),
+                    "Download04Icon",
+                    Rc::new(move |cx| {
+                        super::downloads::download_playlist(
+                            id.clone(),
+                            Some(title.clone()),
+                            cx,
+                        )
+                    }),
+                ));
+            }
+            "album" => {
+                let (id, title) = (item.id.clone(), item.title.clone());
+                menu = menu.item(entry(
+                    t("download.download_album"),
+                    "Download04Icon",
+                    Rc::new(move |cx| {
+                        super::downloads::download_album(id.clone(), Some(title.clone()), cx)
+                    }),
+                ));
+            }
+            _ => {}
+        }
+    }
     // Artist cards only (the web's `kind === 'artist'`): an album or playlist card's artist line
     // is a composed subtitle, and there is no reliable identity in it to block by.
     if !local && item.kind == "artist" {

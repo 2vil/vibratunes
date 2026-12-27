@@ -108,6 +108,8 @@ pub struct AppState {
     pub db: Arc<Db>,
     pub app: App,
     pub orchestrator: Arc<Orchestrator>,
+    /// Offline downloads (crate::download).
+    pub downloads: Arc<crate::download::DownloadManager>,
     /// Listen Together session (context/19). Drives host broadcasts + guest gating.
     pub lt: Arc<LtSession>,
     // Serialize effect commands with the room's tempo reset, including requests already pending.
@@ -1012,6 +1014,7 @@ impl AppState {
         db: Arc<Db>,
         app: App,
         orchestrator: Arc<Orchestrator>,
+        downloads: Arc<crate::download::DownloadManager>,
         lt: Arc<LtSession>,
         link: Arc<LinkSession>,
         cache_dir: std::path::PathBuf,
@@ -1028,6 +1031,7 @@ impl AppState {
             db,
             app,
             orchestrator,
+            downloads,
             lt,
             link,
             cache_dir,
@@ -1801,6 +1805,16 @@ impl AppState {
                 let _ = self.app.emit("local-changed", serde_json::json!({ "removed": removed }));
                 ResolveError::LocalMissing(path.to_owned())
             });
+        }
+        // If downloaded locally via DownloadManager, play the offline file directly.
+        if let Some(downloaded_path) = self.downloads.get_downloaded_path(video_id) {
+            tracing::info!(video_id, path = %downloaded_path, "Playing downloaded offline track directly");
+            if let Ok(mut data) = crate::local::playback_data(video_id, &downloaded_path) {
+                if let Some(cover_path) = self.downloads.get_offline_cover(video_id) {
+                    data.thumbnail = Some(cover_path);
+                }
+                return Ok(data);
+            }
         }
         // Callers asking for the same id at once take turns, and every turn after the first finds
         // the first one's URL in the cache just below instead of asking YouTube again.
@@ -4191,10 +4205,15 @@ impl AppState {
                 "live": false,
             });
         }
-        let (duration, item, live) = {
+        let (duration, mut item, live) = {
             let q = self.queue.lock().await;
             (q.duration, q.items.get(q.current).cloned(), q.live)
         };
+        if let Some(ref mut it) = item {
+            if let Some(offline_cover) = self.downloads.get_offline_cover(&it.video_id) {
+                it.thumbnail = Some(offline_cover);
+            }
+        }
         serde_json::json!({
             "now": item.as_ref().map(|i| Self::now_playing_json(i, "current", live)),
             "paused": !self.is_playing.load(Ordering::Relaxed),
@@ -4400,6 +4419,11 @@ impl AppState {
     }
 
     fn emit_now_playing(&self, item: &SongItem, stream_client: &str, live: bool) {
+        let mut item_owned = item.clone();
+        if let Some(offline_cover) = self.downloads.get_offline_cover(&item_owned.video_id) {
+            item_owned.thumbnail = Some(offline_cover);
+        }
+        let item = &item_owned;
         self.emit_own("now-playing", Self::now_playing_json(item, stream_client, live));
         self.emit_own("playback-state", "playing");
         // Push the same metadata to the OS media widget (context/16) and Discord. The widget keeps
@@ -5634,10 +5658,12 @@ impl AppState {
         }
         let Some(item) = self.current_item().await else { return };
         UI_MOUNTED.notified().await;
-        // Login launches can run before Wi-Fi or DNS is ready (#483); a local file needs no
-        // network. The other checks come after the wait: in that minute the user can start
-        // something, join a room as a guest or turn this off.
-        if !crate::local::is_local_song(&item.video_id) && !crate::http::wait_for_network().await {
+        // Login launches can run before Wi-Fi or DNS is ready (#483); a local file or downloaded
+        // track needs no network. The other checks come after the wait: in that minute the user
+        // can start something, join a room as a guest or turn this off.
+        let is_offline_ready = crate::local::is_local_song(&item.video_id)
+            || self.downloads.get_downloaded_path(&item.video_id).is_some();
+        if !is_offline_ready && !crate::http::wait_for_network().await {
             return;
         }
         // A linked phone already playing keeps the music; routed, this index would land on its queue.
@@ -7008,6 +7034,30 @@ impl AppState {
                         self.link_publish_volume();
                         self.link_publish_status().await;
                     }
+                }
+            }
+            LinkCommand::MirrorDownload(songs) => {
+                for song in songs {
+                    if crate::local::is_local_song(&song.video_id)
+                        || self.downloads.is_queued_or_downloaded(&song.video_id)
+                    {
+                        continue;
+                    }
+                    // A mirrored song that failed before: retry that attempt instead of
+                    // queueing a second task next to the failed card.
+                    if let Some(task_id) = self.downloads.failed_task_id(&song.video_id) {
+                        let _ = self.downloads.retry_failed(&task_id);
+                        continue;
+                    }
+                    self.downloads.queue_song(
+                        song.video_id,
+                        song.title,
+                        song.artists,
+                        song.album,
+                        song.thumbnail,
+                        song.is_upload,
+                        None,
+                    );
                 }
             }
         }

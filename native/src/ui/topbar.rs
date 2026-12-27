@@ -34,8 +34,8 @@ use super::suggest::{self, Host, Typeahead};
 use super::tracks::Hi;
 use super::widgets::{button, ghost, icon};
 use super::{
-    account, bell, cards, close_main, devices, effects, equalizer, mini, motion, nav, palette,
-    settings, sleep, theater, toast, together, Models, Shell,
+    account, bell, cards, close_main, devices, downloads, effects, equalizer, mini, motion, nav,
+    palette, settings, sleep, theater, toast, together, Models, Shell,
 };
 use crate::i18n::{t, tf};
 use crate::theme;
@@ -93,6 +93,7 @@ pub(super) fn watch(models: &Models, cx: &mut Context<Shell>) -> Vec<Subscriptio
     vec![
         cx.observe_global::<Status>(|_, cx| cx.notify()),
         cx.observe_global::<Bar>(|_, cx| cx.notify()),
+        cx.observe_global::<downloads::Badge>(|_, cx| cx.notify()),
         cx.observe(&bell::model(cx), |_, _, cx| {
             if cx.global::<Bar>().has(Item::Bell) {
                 cx.notify();
@@ -913,6 +914,7 @@ impl Shell {
                 status_menu(LISTENBRAINZ, trigger, listenbrainz_card, side, cx)
             }
             Item::Together => together::title_button(cx).into_any_element(),
+            Item::Downloads => downloads::title_button(under(side), window, cx).into_any_element(),
             // Off with nothing playing: there would be nothing to show.
             Item::Theater => {
                 let playing = self.showing.is_some();

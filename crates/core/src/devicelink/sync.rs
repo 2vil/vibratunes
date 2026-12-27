@@ -22,7 +22,7 @@ use listen_protocol::ClientMessage;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::{now_ms, LinkSession};
+use super::{now_ms, LinkCommand, LinkSession};
 
 /// Plays per `sync_plays`: about 100 KB, well under the server's 256 KiB message cap.
 const PAGE: usize = 200;
@@ -33,6 +33,13 @@ const MATCH_THEME: &str = "link_match_theme";
 /// When the user last changed the look here (unix ms). Unset reads 0; switching Match on writes -1,
 /// older than any look, so the other device's wins even when it was never changed.
 const THEME_AT: &str = "link_theme_at";
+/// Mirror downloads received but not yet downloaded here, retried on hello/start: the cursor
+/// advances on receipt, so without this list a failed mirror download is never sent again.
+const MIRROR_PENDING: &str = "mirror_download_pending";
+/// Attempts after which a pending mirror song is dropped (deleted video, permanent refusal).
+const MIRROR_PENDING_MAX_ATTEMPTS: i64 = 10;
+/// Cap on remembered pending mirror songs.
+const MIRROR_PENDING_MAX: usize = 500;
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 struct Peer {
@@ -42,6 +49,9 @@ struct Peer {
     /// The newest play (unix secs) received from this device.
     #[serde(default)]
     plays_since: i64,
+    /// The newest mirror download event id received from this device.
+    #[serde(default)]
+    downloads_since: i64,
 }
 
 /// What an online device said in its last hello.
@@ -181,6 +191,8 @@ impl LinkSession {
                 "searches": share,
                 "theme": self.match_theme(),
                 "plays_since": peer.plays_since,
+                "downloads": self.mirror_downloads_enabled(),
+                "downloads_since": peer.downloads_since,
             }),
         );
     }
@@ -189,6 +201,7 @@ impl LinkSession {
     pub(super) fn on_sync(&self, from: &str, a: &Value) {
         let flag = |k: &str| a.get(k).and_then(Value::as_bool).unwrap_or(false);
         let since = a.get("plays_since").and_then(Value::as_i64).unwrap_or(0);
+        let downloads_since = a.get("downloads_since").and_then(Value::as_i64).unwrap_or(0);
         let share = self.peers().get(from).and_then(|p| p.share);
         let sharing = share == Some(true);
         match a.get("kind").and_then(Value::as_str).unwrap_or("") {
@@ -219,6 +232,13 @@ impl LinkSession {
                 if h.theme {
                     self.send_theme(from);
                 }
+                // Mirror downloads (both sides must have the toggle on): send our log from the
+                // cursor the other device says it last received, so a device that was closed
+                // catches up on opening.
+                if self.mirror_downloads_enabled() && flag("downloads") {
+                    self.send_downloads(from, downloads_since);
+                    self.retry_pending_mirror_downloads();
+                }
             }
             "sync_pull" => {
                 if sharing && self.sync().heard.get(from).is_some_and(|h| h.history) {
@@ -246,8 +266,158 @@ impl LinkSession {
                     let _ = self.app.emit("link-sync-theme", a);
                 }
             }
+            "sync_download" if self.mirror_downloads_enabled() => self.receive_downloads(from, a),
             _ => {}
         }
+    }
+
+    // --- downloads (mirror mode) ----------------------------------------------------------------
+
+    /// Settings ▸ Downloads ▸ Mirror downloads: the local toggle for both sending and receiving.
+    fn mirror_downloads_enabled(&self) -> bool {
+        self.db.get_setting("mirror_downloads").as_deref() == Some("true")
+    }
+
+    /// Record a user-started download in the mirror log and push it to every linked device online
+    /// now. Events stay logged so a device that is closed gets them from its cursor on next hello.
+    /// Receiving never echoes back (the receiver queues locally without the mirror path).
+    pub fn sync_downloads(&self, songs: &[SongItem]) {
+        if songs.is_empty() || !self.mirror_downloads_enabled() {
+            return;
+        }
+        if self.db.record_mirror_downloads(songs) == 0 {
+            return;
+        }
+        let online = self.online();
+        if online.is_empty() {
+            return;
+        }
+        for id in online {
+            let since = self.peers().get(&id).map(|p| p.downloads_since).unwrap_or(0);
+            self.send_downloads(&id, since);
+        }
+    }
+
+    /// Send mirror log events newer than `since` to `to`, at most 100 songs per message. The
+    /// message's `seq` is the last log id it carries, so the receiver's cursor can advance.
+    fn send_downloads(&self, to: &str, since: i64) {
+        let rows = self.db.mirror_downloads_since(since, 500);
+        if rows.is_empty() {
+            return;
+        }
+        for chunk in rows.chunks(100) {
+            let seq = chunk.last().map(|r| r.0).unwrap_or(since);
+            let wire: Vec<Value> = chunk
+                .iter()
+                .filter_map(|(_, json)| serde_json::from_str::<SongItem>(json).ok())
+                .filter_map(|s| song_to_wire(&s))
+                .collect();
+            if wire.is_empty() {
+                continue;
+            }
+            self.send_to(to, json!({ "kind": "sync_download", "seq": seq, "songs": wire }));
+        }
+    }
+
+    fn receive_downloads(&self, from: &str, a: &Value) {
+        let songs: Vec<SongItem> = a
+            .get("songs")
+            .and_then(Value::as_array)
+            .map(|xs| xs.iter().filter_map(song_from_wire).collect())
+            .unwrap_or_default();
+        let seq = a.get("seq").and_then(Value::as_i64).unwrap_or(0);
+        if !songs.is_empty() {
+            // Persist before queueing and before the cursor advances below: the sender sends
+            // each event once, so a song that fails here (network off, app closed) would never
+            // come again unless we keep it ourselves (see retry_pending_mirror_downloads).
+            self.add_mirror_pending(&songs);
+            let _ = self.cmd_tx.send(LinkCommand::MirrorDownload(songs));
+        }
+        if seq > 0 {
+            self.update_peer(from, |p| p.downloads_since = p.downloads_since.max(seq));
+        }
+    }
+
+    /// Pending mirror entries as stored: `[{song: <wire>, attempts: n}]`.
+    fn mirror_pending(&self) -> Vec<Value> {
+        self.db
+            .get_setting(MIRROR_PENDING)
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+    }
+
+    fn store_mirror_pending(&self, entries: &[Value]) {
+        self.db.set_setting(MIRROR_PENDING, &Value::Array(entries.to_vec()).to_string());
+    }
+
+    /// Remember received mirror songs until they are downloaded here, deduped by video id.
+    fn add_mirror_pending(&self, songs: &[SongItem]) {
+        let _held = self.sync();
+        let mut entries = self.mirror_pending();
+        let known: std::collections::HashSet<String> = entries
+            .iter()
+            .filter_map(|e| e.get("song").and_then(|s| s.get("id")).and_then(Value::as_str))
+            .map(str::to_owned)
+            .collect();
+        for song in songs {
+            if known.contains(song.video_id.as_str()) {
+                continue;
+            }
+            if let Some(wire) = song_to_wire(song) {
+                entries.push(json!({ "song": wire, "attempts": 0 }));
+            }
+        }
+        if entries.len() > MIRROR_PENDING_MAX {
+            entries.drain(..entries.len() - MIRROR_PENDING_MAX);
+        }
+        self.store_mirror_pending(&entries);
+    }
+
+    /// Re-queue mirrored downloads that never landed: drop the downloaded and the exhausted
+    /// ones, queue the rest. Runs at startup, on a peer's hello and when mirror is switched on,
+    /// so a failure while the network was off is picked up again once it is back, instead of
+    /// being lost with the advanced cursor.
+    pub fn retry_pending_mirror_downloads(&self) {
+        if !self.mirror_downloads_enabled() {
+            return;
+        }
+        let again = {
+            let _held = self.sync();
+            let pending = self.mirror_pending();
+            if pending.is_empty() {
+                return;
+            }
+            let mut keep: Vec<Value> = Vec::new();
+            let mut again: Vec<SongItem> = Vec::new();
+            for entry in &pending {
+                let Some(wire) = entry.get("song") else { continue };
+                let Some(song) = song_from_wire(wire) else { continue };
+                if self.db.get_downloaded_track(&song.video_id).ok().flatten().is_some() {
+                    continue; // landed: drop
+                }
+                let attempts = entry.get("attempts").and_then(Value::as_i64).unwrap_or(0);
+                if attempts >= MIRROR_PENDING_MAX_ATTEMPTS {
+                    continue; // gave up: drop
+                }
+                keep.push(json!({ "song": wire.clone(), "attempts": attempts + 1 }));
+                again.push(song);
+            }
+            self.store_mirror_pending(&keep);
+            again
+        };
+        if !again.is_empty() {
+            let _ = self.cmd_tx.send(LinkCommand::MirrorDownload(again));
+        }
+    }
+
+    /// Mirror downloads toggled in Settings: hello the online devices so both directions catch up
+    /// on anything logged while one of them was closed.
+    pub fn sync_downloads_changed(&self) {
+        for id in self.online() {
+            self.sync_hello(&id, true);
+        }
+        self.retry_pending_mirror_downloads();
     }
 
     // --- plays ----------------------------------------------------------------------------------
@@ -393,9 +563,8 @@ fn video_id_ok(id: &str) -> bool {
         && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// One of our plays as the wire carries it. The artists are the linked ones, or the plain credit.
-fn play_to_wire(played_at: i64, secs: i64, song_json: &str) -> Option<Value> {
-    let s: SongItem = serde_json::from_str(song_json).ok()?;
+/// A song as the sync wire carries it (plays and mirrored downloads share the shape).
+fn song_to_wire(s: &SongItem) -> Option<Value> {
     if !video_id_ok(&s.video_id) {
         return None;
     }
@@ -421,6 +590,7 @@ fn play_to_wire(played_at: i64, secs: i64, song_json: &str) -> Option<Value> {
         "artists": artists,
         "duration_s": crate::state::parse_duration_ms(s.duration.as_deref()) / 1000,
         "video": s.is_video,
+        "upload": s.is_upload,
     });
     if let Some(name) = s.album.as_deref().filter(|a| !a.trim().is_empty()) {
         song["album"] = json!({ "name": name });
@@ -428,24 +598,21 @@ fn play_to_wire(played_at: i64, secs: i64, song_json: &str) -> Option<Value> {
             song["album"]["id"] = id.into();
         }
     }
-    if let Some(t) = s.thumbnail {
+    if let Some(t) = s.thumbnail.as_deref() {
         song["thumbnail"] = t.into();
     }
-    Some(json!({ "played_at": played_at, "secs": secs, "song": song }))
+    Some(song)
 }
 
-/// A play from another device as `(video_id, played_at, secs, song_json)`, or None when it carries
-/// no YouTube id or start time.
-fn play_from_wire(p: &Value) -> Option<(String, i64, i64, String)> {
-    let song = p.get("song")?;
-    let id = song.get("id")?.as_str()?.trim();
-    let played_at = p.get("played_at")?.as_i64().filter(|t| *t > 0)?;
-    if !video_id_ok(id) {
-        return None;
-    }
+/// A song from the wire shape: wire song object to `SongItem`, or None without a usable id.
+fn song_from_wire(song: &Value) -> Option<SongItem> {
     let str_of = |v: &Value, k: &str| {
         v.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned)
     };
+    let id = song.get("id")?.as_str()?.trim();
+    if !video_id_ok(id) {
+        return None;
+    }
     let credits: Vec<(String, Option<String>)> = song
         .get("artists")
         .and_then(Value::as_array)
@@ -454,15 +621,15 @@ fn play_from_wire(p: &Value) -> Option<(String, i64, i64, String)> {
         .filter_map(|a| Some((str_of(a, "name")?, str_of(a, "id"))))
         .collect();
     let mut runs = Vec::new();
-    for (i, (name, id)) in credits.iter().enumerate() {
+    for (i, (name, cid)) in credits.iter().enumerate() {
         if i > 0 {
             runs.push(ArtistRun { text: ", ".into(), id: None });
         }
-        runs.push(ArtistRun { text: name.clone(), id: id.clone() });
+        runs.push(ArtistRun { text: name.clone(), id: cid.clone() });
     }
     let album = song.get("album");
     let duration = song.get("duration_s").and_then(Value::as_i64).filter(|d| *d > 0);
-    let item = SongItem {
+    Some(SongItem {
         video_id: id.to_string(),
         title: str_of(song, "title").unwrap_or_default(),
         artists: credits.iter().map(|c| c.0.as_str()).collect::<Vec<_>>().join(", "),
@@ -473,10 +640,25 @@ fn play_from_wire(p: &Value) -> Option<(String, i64, i64, String)> {
         duration: duration.map(|d| format!("{}:{:02}", d / 60, d % 60)),
         thumbnail: str_of(song, "thumbnail").filter(|t| listen_protocol::google_image(t)),
         is_video: song.get("video").and_then(Value::as_bool).unwrap_or(false),
+        is_upload: song.get("upload").and_then(Value::as_bool).unwrap_or(false),
         ..Default::default()
-    };
+    })
+}
+
+/// One of our plays as the wire carries it.
+fn play_to_wire(played_at: i64, secs: i64, song_json: &str) -> Option<Value> {
+    let s: SongItem = serde_json::from_str(song_json).ok()?;
+    let song = song_to_wire(&s)?;
+    Some(json!({ "played_at": played_at, "secs": secs, "song": song }))
+}
+
+/// A play from another device as `(video_id, played_at, secs, song_json)`, or None when it carries
+/// no YouTube id or start time.
+fn play_from_wire(p: &Value) -> Option<(String, i64, i64, String)> {
+    let song = song_from_wire(p.get("song")?)?;
+    let played_at = p.get("played_at")?.as_i64().filter(|t| *t > 0)?;
     let secs = p.get("secs").and_then(Value::as_i64).unwrap_or(0).max(0);
-    Some((item.video_id.clone(), played_at, secs, serde_json::to_string(&item).ok()?))
+    Some((song.video_id.clone(), played_at, secs, serde_json::to_string(&song).ok()?))
 }
 
 #[cfg(test)]
