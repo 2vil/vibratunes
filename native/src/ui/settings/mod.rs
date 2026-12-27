@@ -8,6 +8,7 @@ pub(super) mod appearance;
 mod contributing;
 
 pub(super) use contributing::compact as compact_count;
+mod countries;
 mod data;
 mod discord;
 mod general;
@@ -185,6 +186,9 @@ pub(super) struct Settings {
     /// General: the language list open under its row, and its filter.
     lang_open: bool,
     lang_query: Entity<InputState>,
+    /// General: the content-country popover open, and its search field.
+    country_open: bool,
+    country_query: Entity<InputState>,
     /// Playback: every blocked artist listed, not only the first five.
     all_blocked: bool,
     /// Playback: how lyrics look, the panel the lyrics footer opens. Made as the tab first draws,
@@ -232,6 +236,9 @@ impl Settings {
             cx.new(|cx| InputState::new(window, cx).placeholder(t("settings.search.placeholder")));
         let lang_query = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t("settings.general.language_search"))
+        });
+        let country_query = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t("settings.general.content_country_search"))
         });
         let proxy = cx.new(|cx| {
             let mut s =
@@ -292,6 +299,8 @@ impl Settings {
             fade,
             lang_open: false,
             lang_query,
+            country_open: false,
+            country_query,
             all_blocked: false,
             lyrics_look: None,
             sources: Default::default(),
@@ -333,6 +342,11 @@ impl Settings {
             }
         }));
         self._subs.push(cx.subscribe(&self.lang_query, |_, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change) {
+                cx.notify();
+            }
+        }));
+        self._subs.push(cx.subscribe(&self.country_query, |_, _, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
                 cx.notify();
             }
@@ -403,7 +417,7 @@ impl Settings {
 
     /// Whether a field has the keyboard: "/" is a character there, not the search key.
     fn typing(&self, window: &Window, cx: &App) -> bool {
-        [&self.query, &self.lang_query, &self.proxy, &self.rpc_name]
+        [&self.query, &self.lang_query, &self.country_query, &self.proxy, &self.rpc_name]
             .iter()
             .any(|s| gpui::Focusable::focus_handle(s.read(cx), cx).is_focused(window))
             || self.look.typing(window, cx)
@@ -417,7 +431,9 @@ impl Settings {
     /// The first Esc shuts an open picker or list, then clears the search, then shuts the language
     /// list; only then the dialog.
     fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.look.close_popups() || self.open_select.take().is_some() {
+        if self.look.close_popups() || self.open_select.take().is_some() || self.country_open {
+            self.country_open = false;
+            self.country_query.update(cx, |s, cx| s.set_value("", window, cx));
         } else if self.searching(cx) {
             self.clear_query(window, cx);
         } else if self.lang_open {

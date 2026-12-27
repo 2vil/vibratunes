@@ -465,9 +465,10 @@ impl InnerTube {
     /// The language YouTube answers in (`hl`), from the UI's own language setting.
     ///
     /// Home shelf titles, mood chips, playlist subtitles and auto-playlist names are YouTube's
-    /// text, not ours, so a Korean UI left on `hl=en` reads half English (#274). `gl` stays where
-    /// it is: that picks *which* feed comes back, not the language of its labels, and a user who
-    /// switches the interface to Korean has not asked for a different catalogue.
+    /// text, not ours, so a Korean UI left on `hl=en` reads half English (#274). `gl` has its own
+    /// setter ([`InnerTube::set_content_country`]): it picks *which* feed and stream set comes
+    /// back, not the language of its labels, so changing the UI language does not by itself move
+    /// an explicitly chosen catalogue country.
     ///
     /// Ignores anything that is not tag-shaped. The value comes from the webview and ends up in a
     /// request header, and a locale we do not recognize is better dropped than sent.
@@ -477,6 +478,20 @@ impl InnerTube {
             return;
         }
         self.session.write().unwrap().locale.hl = hl.to_owned();
+    }
+
+    /// Which catalogue country YouTube serves (`gl`). Unlike `hl` this picks the feed and the
+    /// stream set, so a region-locked track resolves where it is licensed (desktop pinned US
+    /// before, which made FR catalogue tracks fail as UNPLAYABLE while Android, on gl=FR,
+    /// downloaded them fine).
+    ///
+    /// Ignores anything that is not two ASCII letters, the shape `gl` takes.
+    pub fn set_content_country(&self, gl: &str) {
+        if gl.len() != 2 || !gl.chars().all(|c| c.is_ascii_alphabetic()) {
+            tracing::warn!(gl, "ignoring an unusable content country");
+            return;
+        }
+        self.session.write().unwrap().locale.gl = gl.to_ascii_uppercase();
     }
 
     /// Build the request `context` for a client from the current session. Crate-internal — the
@@ -1110,6 +1125,26 @@ mod tests {
 
         it.set_cookie(Some("SAPISID=secret".into()));
         assert_eq!(it.context_for(web).user.on_behalf_of_user.as_deref(), Some("abc123"));
+    }
+
+    #[test]
+    fn content_country_sets_gl_and_rejects_bad_codes() {
+        let clients = crate::clients::Clients::bundled();
+        let web = clients.get(crate::clients::METADATA_CLIENT).unwrap();
+        let it = InnerTube::new(Session::default(), None).unwrap();
+        assert_eq!(it.context_for(web).client.gl.as_deref(), Some("US"));
+
+        it.set_content_country("fr");
+        assert_eq!(it.context_for(web).client.gl.as_deref(), Some("FR"));
+
+        for bad in ["", "USA", "F", "1A", "F!"] {
+            it.set_content_country(bad);
+            assert_eq!(
+                it.context_for(web).client.gl.as_deref(),
+                Some("FR"),
+                "{bad:?} must not replace a valid country"
+            );
+        }
     }
 
     #[test]

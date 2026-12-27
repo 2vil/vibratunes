@@ -8283,6 +8283,58 @@ fn backfill_metadata(
     }
 }
 
+/// Which YouTube catalogue a UI language expects, as the two-letter `gl` country. Matches the
+/// Android app's content-country setting so the same UI language gets the same region's streams.
+pub fn country_for_locale(locale: &str) -> &'static str {
+    let l = locale.to_ascii_lowercase();
+    if l.starts_with("pt-br") || l.starts_with("pt_br") {
+        return "BR";
+    }
+    if l.starts_with("zh-hant") || l.starts_with("zh_hant") || l == "zh-tw" {
+        return "TW";
+    }
+    match l.split(['-', '_']).next().unwrap_or("") {
+        "bg" => "BG",
+        "cs" => "CZ",
+        "de" => "DE",
+        "es" => "ES",
+        "et" => "EE",
+        "fr" => "FR",
+        "hu" => "HU",
+        "id" => "ID",
+        "it" => "IT",
+        "ja" => "JP",
+        "ko" => "KR",
+        "ml" | "ta" => "IN",
+        "pl" => "PL",
+        "pt" => "PT",
+        "ro" => "RO",
+        "ru" => "RU",
+        "sq" => "AL",
+        "th" => "TH",
+        "tr" => "TR",
+        "uk" => "UA",
+        "vi" => "VN",
+        "zh" => "CN",
+        _ => "US",
+    }
+}
+
+/// A stored `content_country`, normalised to the two-letter upper-case `gl` YouTube expects
+/// (`"fr"` → `"FR"`), or `None` when it is not a two-letter ASCII code.
+pub fn valid_content_country(value: &str) -> Option<String> {
+    let gl = value.trim().to_ascii_uppercase();
+    (gl.len() == 2 && gl.bytes().all(|b| b.is_ascii_alphabetic())).then_some(gl)
+}
+
+/// The catalogue country requests should carry: an explicit stored `content_country` when it is a
+/// valid code, else the one derived from the UI language (`fr` → `FR`, unknown → `US`).
+pub fn effective_content_country(stored: Option<&str>, locale: Option<&str>) -> String {
+    stored
+        .and_then(valid_content_country)
+        .unwrap_or_else(|| country_for_locale(locale.unwrap_or("en")).to_owned())
+}
+
 /// The level to come up at: what the user left the slider on last run. Written by the UI on
 /// commit rather than by `set_volume`, which a drag calls every frame (and every settings write
 /// is an fsync). mpv would start at 100 otherwise.
@@ -8510,14 +8562,16 @@ fn unix_ms() -> u64 {
 mod tests {
     use super::{
         adopt_details, adopt_playlist_twins, adopt_twin, append_page, backfill_metadata,
-        cache_horizon, decide_transport, drop_duplicates, drop_manual_copies, enqueue_at,
+        cache_horizon, country_for_locale, decide_transport, drop_duplicates, drop_manual_copies,
+        effective_content_country, enqueue_at,
         format_duration, freshen, get_url, guest_insert_index, guest_row, history_threshold,
         interleave_suggestions, is_mix, karaoke_prepare_request, link_status, loading_current,
         loudness_gain, merge_radio, next_index, parse_duration_ms, persist_fingerprint,
         playlist_context, prefer_version, prev_track_title, put_url, queue_fingerprint,
         radio_seed_for, remote_list, remote_queue_json, retain_upcoming, shuffle_new_queue,
         shuffle_upcoming, splice_radio_into, suggestion_anchor, swap_version, track_to_song,
-        trim_played, twin_position, unshuffled, upcoming_queued, LoadInFlight, QueueState,
+        trim_played, twin_position, unshuffled, upcoming_queued, valid_content_country,
+        LoadInFlight, QueueState,
         RepeatMode, Shuffle, TransportDecision, TransportIntent, VideoUrls, KEEP_PLAYED,
         LOCAL_PLAYLIST_PREFIX, MAX_BOOST_DB, MAX_STARVE_RELOADS,
     };
@@ -10360,6 +10414,45 @@ mod tests {
         assert_eq!(q.radio_seed.as_deref(), Some("RDAMPLPL1"));
         assert!(q.shuffle_orig.is_some(), "shuffle came back with it");
         assert!(q.prev_context.is_none(), "one level deep: the restore is the end of it");
+    }
+
+    #[test]
+    fn a_locale_maps_to_the_same_content_country_as_android() {
+        assert_eq!(country_for_locale("fr"), "FR");
+        assert_eq!(country_for_locale("FR"), "FR");
+        assert_eq!(country_for_locale("pt-BR"), "BR");
+        assert_eq!(country_for_locale("pt_br"), "BR");
+        assert_eq!(country_for_locale("pt-PT"), "PT");
+        assert_eq!(country_for_locale("zh-Hant"), "TW");
+        assert_eq!(country_for_locale("zh_Hant"), "TW");
+        assert_eq!(country_for_locale("zh-tw"), "TW");
+        assert_eq!(country_for_locale("zh-Hans"), "CN");
+        assert_eq!(country_for_locale("ml"), "IN");
+        assert_eq!(country_for_locale("ta"), "IN");
+        assert_eq!(country_for_locale("cs"), "CZ");
+        assert_eq!(country_for_locale("uk"), "UA");
+        assert_eq!(country_for_locale("en"), "US");
+        assert_eq!(country_for_locale("he"), "US", "unknown languages fall back to US");
+        assert_eq!(country_for_locale(""), "US");
+    }
+
+    #[test]
+    fn a_stored_content_country_wins_over_the_locale() {
+        assert_eq!(valid_content_country("fr").as_deref(), Some("FR"));
+        assert_eq!(valid_content_country(" us ").as_deref(), Some("US"));
+        assert_eq!(valid_content_country("USA"), None);
+        assert_eq!(valid_content_country("12"), None);
+        assert_eq!(valid_content_country(""), None);
+
+        assert_eq!(effective_content_country(Some("br"), Some("fr")), "BR");
+        assert_eq!(effective_content_country(Some("JP"), Some("en")), "JP");
+        assert_eq!(effective_content_country(None, Some("fr")), "FR");
+        assert_eq!(effective_content_country(None, None), "US");
+        assert_eq!(
+            effective_content_country(Some("not-a-code"), Some("de")),
+            "DE",
+            "an invalid stored value falls back to the locale"
+        );
     }
 
     /// The panel's "Back to …" line is drawn from this, so it has to name the track Previous would
