@@ -223,7 +223,7 @@ impl PlaylistSort {
 }
 
 /// The sort menu in a playlist header, when YouTube offers one. context/08.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SortMenu {
     /// The order the list is in right now, when it is one we have a name for.
@@ -235,7 +235,7 @@ pub struct SortMenu {
 }
 
 /// A playlist or album detail page: header + tracks + a paging token.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistPage {
     pub title: Option<String>,
@@ -292,7 +292,7 @@ pub struct PlaylistSuggestions {
 }
 
 /// An artist detail page (`browse` on a `UC…` channel id). context/08.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ArtistPage {
     pub name: Option<String>,
@@ -301,49 +301,51 @@ pub struct ArtistPage {
     /// The round channel avatar. Only `musicVisualHeaderRenderer` (a channel YouTube Music
     /// doesn't treat as an artist) carries one; `musicImmersiveHeaderRenderer` has the banner
     /// alone.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
     pub description: Option<String>,
     /// e.g. "32.7M subscribers" (the long form; the short one is a bare "32.7M").
     pub subscribers: Option<String>,
     /// The header's other count line, e.g. "137M monthly audience". Absent on artists YouTube
     /// publishes no listener figure for.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub monthly_listeners: Option<String>,
     /// The channel's total views, e.g. "5,725,360,113 views": the subheading of the page's closing
     /// About shelf (`musicDescriptionShelfRenderer`), localized by the context's hl.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub views: Option<String>,
     /// Subscribe target — the channelId (falls back to the browseId, which is the same `UC…`).
     pub channel_id: String,
     pub subscribed: bool,
     /// This artist's radio (`RDEM…` / `RDAO…`), from the header's "start radio" button. Server-
     /// supplied: unlike a song or a playlist, an artist radio id can't be built client-side.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radio_playlist_id: Option<String>,
     /// Top songs shelf (usually 5).
     pub top_songs: Vec<SongItem>,
     /// The shelf's "Show all" target: a `VL…` playlist of the artist's songs, pageable like any
     /// other playlist. Absent on artists whose shelf has no show-all link.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top_songs_id: Option<String>,
     /// Card carousels (Albums / Singles / Videos / …), each with an optional "More" browse target.
     pub sections: Vec<ArtistCarousel>,
 }
 
 /// One titled card row on an artist page, plus where its "More" button navigates.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ArtistCarousel {
     pub title: String,
     pub items: Vec<BrowseItem>,
+    #[serde(default)]
     pub more_browse_id: Option<String>,
+    #[serde(default)]
     pub more_params: Option<String>,
 }
 
 /// An album detail page (`browse` on an `MPRE…` id). Like a playlist but with album-specific
 /// header fields (artist link, type/year, description). context/08.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AlbumPage {
     pub title: Option<String>,
@@ -376,7 +378,7 @@ pub struct AlbumPage {
     pub sections: Vec<ArtistCarousel>,
     /// Set when the album asked for is gone from YouTube and this page is the release that replaced
     /// it (#797): its browseId, which the UI moves its address to. Never set by the parser.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moved_to: Option<String>,
 }
 

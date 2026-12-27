@@ -603,6 +603,18 @@ pub(super) fn error_state(
     cx: &App,
     retry: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Div {
+    error_state_with_downloads(id, msg, cx, retry, false)
+}
+
+/// `error_state` with the offline dead-end's way out: "Open my downloads" beside Try again, going
+/// to Library ▸ Local where the music on this machine lives.
+pub(super) fn error_state_with_downloads(
+    id: impl Into<gpui::ElementId>,
+    msg: &str,
+    cx: &App,
+    retry: impl Fn(&mut Window, &mut App) + 'static,
+    open_downloads: bool,
+) -> Div {
     let theme = cx.theme();
     let id = id.into();
     let offline = super::toast::is_unreachable(msg);
@@ -640,13 +652,28 @@ pub(super) fn error_state(
                         .child(selectable((id.clone(), "text"), body)),
                 )
                 .child(
-                    button(id)
-                        .outline()
-                        .small()
+                    div()
                         .mt_3()
-                        .icon(Icon::new(Hi("Refresh01Icon")))
-                        .label(t("common.try_again"))
-                        .on_click(move |_, window, cx| retry(window, cx)),
+                        .flex()
+                        .gap_2()
+                        .child(
+                            button(id.clone())
+                                .outline()
+                                .small()
+                                .icon(Icon::new(Hi("Refresh01Icon")))
+                                .label(t("common.try_again"))
+                                .on_click(move |_, window, cx| retry(window, cx)),
+                        )
+                        .when(offline && open_downloads, |d| {
+                            d.child(
+                                button((id, "downloads"))
+                                    .secondary()
+                                    .small()
+                                    .icon(Icon::new(Hi("Download04Icon")))
+                                    .label(t("errors.open_downloads"))
+                                    .on_click(|_, _, cx| super::nav::open_downloads(cx)),
+                            )
+                        }),
                 ),
         )
 }

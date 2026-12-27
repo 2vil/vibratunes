@@ -114,9 +114,8 @@ pub async fn refresh(st: Arc<AppState>, ids: Vec<String>, now: i64) -> HashMap<S
     let mut known = load();
     // The other run may have read some of them while this one waited.
     let ids = stale(&known, &ids, now);
-    let Ok(client) = limusic_core::pages::metadata_client(&st) else { return known };
     for id in ids.into_iter().take(ASK) {
-        match st.it.artist(client, &id).await {
+        match limusic_core::pages::artist(&st, id.clone()).await {
             Ok(page) => {
                 known.insert(id, Known::of(&page, now));
             }
@@ -132,12 +131,11 @@ pub async fn refresh(st: Arc<AppState>, ids: Vec<String>, now: i64) -> HashMap<S
 
 /// One artist, for the Search page's top result: as Home keeps them, else read now. Not kept: the
 /// bell tells a new release from what is kept, and a search is not an artist played.
-pub async fn one(st: &AppState, id: &str, now: i64) -> Option<Known> {
+pub async fn one(st: &Arc<AppState>, id: &str, now: i64) -> Option<Known> {
     if let Some(k) = load().remove(id).filter(|k| now - k.at < KEEP) {
         return Some(k);
     }
-    let client = st.clients.get(innertube::METADATA_CLIENT)?;
-    st.it.artist(client, id).await.ok().map(|page| Known::of(&page, now))
+    limusic_core::pages::artist(st, id.to_owned()).await.ok().map(|page| Known::of(&page, now))
 }
 
 /// An artist's newest album or single: the latest year any of their pages' release cards names,
