@@ -19,7 +19,7 @@ use crate::potoken::PoTokenGenerator;
 use crate::state::{self, AppState};
 use crate::{
     audioproxy, autopause, blocked, devicelink, discord, http, karaoke, karaoke_model, lastfm,
-    listentogether, local, media, rt, videoproxy,
+    listentogether, local, media, rt, tunnel, videoproxy,
 };
 
 /// Startup failed in a way the app cannot run without: what failed, and the detail for the log.
@@ -116,7 +116,26 @@ pub fn build(
         cookie,
         page_id: state::persisted_page_id(&db),
     };
-    let it = InnerTube::new(session, proxy)
+    // The embedded WireGuard tunnel (Settings ▸ Data and storage ▸ Network): when it was left on,
+    // stand it up before any client exists, so the very first request already goes through it.
+    // Failing to start falls back to the manual proxy and leaves the error in the status the UI
+    // listens for.
+    let tunnel = tunnel::TunnelManager::new(front.clone());
+    let tunnel_ports = if db.get_setting("warp_enabled").as_deref() == Some("true") {
+        // Setup runs before the runtime's own tasks are driven: a blocking wait is fine, and the
+        // tunnel has to be up before the clients below are built.
+        rt::block_on(tunnel.start(&db)).ok()
+    } else {
+        None
+    };
+    // The tunnel fronts differ by consumer: API clients take SOCKS5, mpv takes the HTTP CONNECT
+    // proxy (libavformat speaks no SOCKS - `tunnel::http_url`).
+    let (api_proxy, mpv_proxy) = match tunnel_ports {
+        Some((socks, http)) => (Some(tunnel::socks_url(socks)), Some(tunnel::http_url(http))),
+        None => (proxy.map(str::to_owned), proxy.map(str::to_owned)),
+    };
+    http::set_proxy(api_proxy.as_deref());
+    let it = InnerTube::new(session, api_proxy.as_deref())
         .map_err(|e| Fatal("Limusic could not start its network client", e.to_string()))?;
     // Shelf titles, mood chips and playlist subtitles are YouTube's text, so the UI's language has
     // to go out with the request (#274). Persisted rather than pushed from the UI at startup,
@@ -139,7 +158,7 @@ pub fn build(
         )
     })?;
     // The audio bytes are the one request that never went through the proxy setting (#241).
-    if let Err(e) = player.set_http_proxy(proxy) {
+    if let Err(e) = player.set_http_proxy(mpv_proxy.as_deref()) {
         tracing::warn!("mpv refused the proxy setting: {e}");
     }
     // Before anything can play: the first track of a restored queue has to come out at the level
@@ -209,6 +228,7 @@ pub fn build(
         db.clone(),
         front.clone(),
         orchestrator,
+        tunnel,
         lt,
         link,
         cache_dir,

@@ -28,7 +28,12 @@ base64 = "0.22"
 gethostname = "1.1"
 regex = "1"
 urlencoding = "2"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "stream"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "stream", "socks"] }
+# Embedded WireGuard tunnel (tunnel.rs): userspace WireGuard engine (boringtun + smoltcp)
+# serving local SOCKS5 and HTTP CONNECT fronts, so the app's whole traffic can reach it through
+# the `proxy` plumbing. Chosen over tokio-wireguard after the latter kept dropping its session on
+# CGNAT-flaky networks; wgproxyrs survived the same probe battery end to end.
+wgproxyrs = "0.3.0"
 # Loopback HTTP server for the music-video proxy (videoproxy.rs). Already in the tree behind
 # reqwest, so this pins nothing new; WebKitGTK's media backend will only load http/https/blob.
 hyper = { version = "1", features = ["server", "http1"] }

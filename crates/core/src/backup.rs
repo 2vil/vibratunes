@@ -56,7 +56,7 @@ pub fn webkit_storage(file: &Path, keys: &[&str]) -> rusqlite::Result<BTreeMap<S
 /// `queue_position`) never cross into the webview: they'd otherwise ship the login credential to
 /// the renderer on every open, and the webview can't overwrite them either. Every one of them but
 /// those in `CONNECTION_KEYS` and `LOCAL_ONLY_KEYS` is a preference a backup carries.
-pub const UI_SETTINGS: [&str; 34] = [
+pub const UI_SETTINGS: [&str; 36] = [
     "volume",
     "proxy",
     "quality",
@@ -65,6 +65,10 @@ pub const UI_SETTINGS: [&str; 34] = [
     "disabled_stream_clients",
     "discord_rpc",
     "discord_rpc_config",
+    // The tunnel's toggle and config name; `warp_conf` holds the private key and never joins a
+    // backup (it is not named here, nor in PREFERENCE_KEYS).
+    "warp_enabled",
+    "warp_conf_name",
     "close_to_tray",
     "track_notifications",
     "track_notifications_focused",

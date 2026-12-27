@@ -108,6 +108,9 @@ pub struct AppState {
     pub db: Arc<Db>,
     pub app: App,
     pub orchestrator: Arc<Orchestrator>,
+    /// Embedded WireGuard tunnel (Settings ▸ Data and storage ▸ Network, experimental). Owns the
+    /// local fronts the whole proxy plumbing points at while it is up (`crate::tunnel`).
+    pub tunnel: Arc<crate::tunnel::TunnelManager>,
     /// Listen Together session (context/19). Drives host broadcasts + guest gating.
     pub lt: Arc<LtSession>,
     // Serialize effect commands with the room's tempo reset, including requests already pending.
@@ -1012,6 +1015,7 @@ impl AppState {
         db: Arc<Db>,
         app: App,
         orchestrator: Arc<Orchestrator>,
+        tunnel: Arc<crate::tunnel::TunnelManager>,
         lt: Arc<LtSession>,
         link: Arc<LinkSession>,
         cache_dir: std::path::PathBuf,
@@ -1028,6 +1032,7 @@ impl AppState {
             db,
             app,
             orchestrator,
+            tunnel,
             lt,
             link,
             cache_dir,
