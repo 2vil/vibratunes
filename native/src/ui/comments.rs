@@ -950,7 +950,9 @@ impl CommentsView {
     }
 
     /// Rebuild the rows and re-measure only those that changed, keeping the scroll where it is.
-    /// The composers grow as they fill, so their rows are always measured again.
+    /// The composers grow as they fill, so their rows are measured again without being treated as
+    /// changed rows: including the composer in the diff would make every splice start at row 0
+    /// and reset the list's scroll anchor to the top of the page.
     fn relayout(&mut self, cx: &mut Context<Self>) {
         let new = self.build_rows(cx);
         let old = std::mem::replace(&mut self.rows, new);
@@ -959,18 +961,26 @@ impl CommentsView {
             matches!(r, Row::Composer { .. })
                 || matches!(r, Row::Comment { shape, .. } if shape.draft.is_some())
         };
-        let same = |a: &Row, b: &Row| a == b && !growing(a);
-        let head = old.iter().zip(new).take_while(|(a, b)| same(a, b)).count();
+        let head = old.iter().zip(new).take_while(|(a, b)| a == b).count();
         let tail = old[head..]
             .iter()
             .rev()
             .zip(new[head..].iter().rev())
-            .take_while(|(a, b)| same(a, b))
+            .take_while(|(a, b)| a == b)
             .count();
         if old.is_empty() {
             self.list.reset(new.len());
         } else if head < old.len() || head < new.len() {
             self.list.splice(head..old.len() - tail, new.len() - tail - head);
+        }
+        // A row whose identity did not change can still have changed height (the composers as
+        // they fill, an open reply draft while typing). Remeasure those in place; `splice` above
+        // already re-measures the rows it replaced (its middle range).
+        let new_end = head + (new.len() - tail - head);
+        for ix in (0..head).chain(new_end..new.len()) {
+            if growing(&new[ix]) {
+                self.list.remeasure_items(ix..ix + 1);
+            }
         }
         cx.notify();
     }

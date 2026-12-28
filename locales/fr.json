@@ -306,7 +306,16 @@
 		"saved_in_count": "{count} playlists",
 		"suggestions_hide": "Masquer",
 		"suggestions_show": "Afficher",
-		"suggestions_hidden": "Suggestions masquées. Affichez-les de nouveau depuis la fin de n'importe laquelle de vos playlists."
+		"suggestions_hidden": "Suggestions masquées. Affichez-les de nouveau depuis la fin de n'importe laquelle de vos playlists.",
+		"your_songs": "Vos titres",
+		"your_uploads": "Vos téléversements",
+		"search_albums": "Rechercher vos albums…",
+		"search_artists": "Rechercher vos artistes…",
+		"local_music": "Musique locale",
+		"view_grid": "Grille",
+		"view_list": "Liste",
+		"export_file": "Exporter en fichier",
+		"import_file": "Importer un fichier"
 	},
 	"local": {
 		"scanning": "Analyse du dossier…",
@@ -344,7 +353,9 @@
 			"devices": "Appareils",
 			"devices_hint": "Contrôlez cet ordinateur de bureau depuis Vibratunes sur votre téléphone.",
 			"contributing": "Contribution",
-			"contributing_hint": "Votre compte Vibratunes Lyrics et comment ajouter des paroles."
+			"contributing_hint": "Votre compte Vibratunes Lyrics et comment ajouter des paroles.",
+			"downloads": "Téléchargements",
+			"downloads_hint": "Dossier de téléchargement, simultanéité et stockage."
 		},
 		"sections": {
 			"language": "Langue",
@@ -643,7 +654,8 @@
 			"beta_hint": "Recevez les nouvelles versions en avant-première. Elles ont fait l'objet de moins de tests. Désactiver cette option vous maintient sur la version actuelle jusqu'à la prochaine sortie stable officielle.",
 			"discord": "Rejoindre Discord",
 			"discord_hint": "Obtenez de l'aide, partagez des idées et découvrez les nouvelles versions et bêtas en avant-première.",
-			"discord_button": "Ouvrir Discord"
+			"discord_button": "Ouvrir Discord",
+			"downloading": "Téléchargement {percent} %"
 		},
 		"discord": {
 			"enable": "Rich Presence",
@@ -1011,7 +1023,8 @@
 			"title": "Ouvrir un lien",
 			"desc": "Collez un lien YouTube Music ou Spotify vers un morceau, une playlist, un album ou un artiste.",
 			"open": "Ouvrir",
-			"invalid_link": "Ce lien n'est pas un lien YouTube Music ou Spotify valide"
+			"invalid_link": "Ce lien n'est pas un lien YouTube Music ou Spotify valide",
+			"search_or_paste": "Rechercher ou coller un lien"
 		},
 		"listen_together": {
 			"title": "Écouter ensemble",
@@ -1372,7 +1385,11 @@
 		"unreachable": "Impossible de joindre YouTube Music. Vérifiez votre connexion.",
 		"offline_title": "Aucune connexion",
 		"offline_body": "Vibratunes ne parvient pas à joindre YouTube Music. Vérifiez votre connexion Internet puis réessayez.",
-		"generic_title": "Une erreur est survenue"
+		"generic_title": "Une erreur est survenue",
+		"open_downloads": "Ouvrir mes téléchargements",
+		"not_offered": "YouTube Music semble indisponible depuis votre connexion, probablement à cause de votre pays ou d’un VPN.",
+		"not_offered_skip": "YouTube Music semble indisponible ici, probablement à cause de votre pays ou d’un VPN. « {title} » ignoré.",
+		"streams_unreachable": "Les serveurs audio de YouTube n’ont pas répondu. Vérifiez votre connexion, VPN ou pare-feu, puis relancez la lecture."
 	},
 	"search": {
 		"recent": "Recherches récentes",
@@ -2311,5 +2328,61 @@
 		"installing": "Installation du nouveau Vibratunes",
 		"self_check_failed": "La nouvelle version de Vibratunes n'est pas encore compatible avec ce système, donc rien n'a été modifié. Ça dit : {error}",
 		"failed": "Impossible de passer à la nouvelle version de Vibratunes : {erreur}"
+	},
+	"download": {
+		"title": "Téléchargements",
+		"download_track": "Télécharger le titre",
+		"download_playlist": "Télécharger la playlist",
+		"download_album": "Télécharger l'album",
+		"downloading": "Téléchargement…",
+		"downloaded": "Téléchargé",
+		"download_success": "Téléchargement réussi",
+		"queued": "ajouté à la file de téléchargement",
+		"folder": "Dossier de téléchargement",
+		"change_folder": "Modifier",
+		"open_folder": "Ouvrir le dossier",
+		"rescan": "Analyser à nouveau les fichiers téléchargés",
+		"rescanned": "{count} fichier(s) téléchargé(s) réenregistré(s)",
+		"rescan_none": "Aucun nouveau fichier à enregistrer",
+		"retry": "Réessayer le téléchargement",
+		"retry_all": "Réessayer les téléchargements échoués",
+		"retry_all_queued": "{count} téléchargement(s) remis dans la file d’attente",
+		"retry_all_none": "Aucun échec à réessayer",
+		"err_region": "YouTube refuse ce titre depuis cette région ou ce tunnel — vérifiez le pays du contenu ou le tunnel WireGuard",
+		"err_unreachable": "Impossible de joindre YouTube via le tunnel — une nouvelle tentative arrive",
+		"err_transfer": "Transfert interrompu — le tunnel a été coupé pendant le téléchargement ; nouvelle tentative en cours",
+		"pick_folder": "Choisir un dossier de téléchargement",
+		"clear_completed": "Effacer les terminés",
+		"cancel_all": "Tout annuler",
+		"empty": "Aucun téléchargement actif",
+		"initializing": "Connexion…",
+		"status_queued": "En attente",
+		"status_downloading": "Téléchargement en cours",
+		"status_tagging": "Écriture des étiquettes…",
+		"status_completed": "Terminé",
+		"status_failed": "Échec",
+		"status_cancelled": "Annulé",
+		"settings_tab": "Téléchargements",
+		"settings_tab_hint": "Dossier de téléchargement, simultanéité et stockage.",
+		"max_concurrent": "Téléchargements simultanés",
+		"max_concurrent_hint": "Nombre de titres pouvant se télécharger en même temps.",
+		"delete_all": "Supprimer tous les téléchargements",
+		"delete_all_hint": "Supprimer définitivement tous les fichiers audio de l’appareil.",
+		"delete_all_confirm": "Supprimer tous les téléchargements ?",
+		"delete_all_confirm_desc": "Cela supprimera définitivement tous les fichiers audio téléchargés de votre appareil. Cette action est irréversible.",
+		"delete_all_success": "Tous les téléchargements ont été supprimés",
+		"download": "Télécharger",
+		"delete": "Supprimer le fichier téléchargé",
+		"deleted": "« {title} » supprimé",
+		"retrying": "Nouvelle tentative ({attempt}/{max})…",
+		"pause_all": "Mettre les téléchargements en pause",
+		"resume_all": "Reprendre les téléchargements",
+		"status_paused": "En pause",
+		"mirror_downloads": "Miroir des téléchargements",
+		"mirror_downloads_hint": "Un téléchargement lancé ici démarrera aussi sur les appareils liés — le transfert attend et commence à la prochaine ouverture de l’autre app. Activez-le là aussi.",
+		"folder_changed": "Dossier de téléchargement modifié"
+	},
+	"sidebar": {
+		"your_library": "Votre bibliothèque"
 	}
 }

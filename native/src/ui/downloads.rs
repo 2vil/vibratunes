@@ -666,14 +666,21 @@ pub fn title_button(anchor: Anchor, _window: &mut Window, cx: &mut App) -> impl 
             .w(px(384.))
             .p_0()
             .rounded(theme::radius_xl())
-            .content(move |_, _, _| {
-                gpui::AnyView::from(panel.clone()).cached(gpui::StyleRefinement::default().w_full())
+            .content(move |_, window, _| {
+                let room = (f32::from(window.viewport_size().height) - 96.).clamp(320., 640.);
+                gpui::AnyView::from(panel.clone())
+                    .cached(gpui::StyleRefinement::default().w_full().max_h(px(room)))
             }),
     )
 }
 
 /// The list of task cards, newest first.
-fn render_panel(this: &Downloads, view: gpui::WeakEntity<Downloads>, cx: &App) -> AnyElement {
+fn render_panel(
+    this: &Downloads,
+    view: gpui::WeakEntity<Downloads>,
+    window: &mut Window,
+    cx: &App,
+) -> AnyElement {
     let theme = cx.theme();
     let (muted, primary) = (theme.muted_foreground, theme.primary);
     let active = this.active_count();
@@ -830,6 +837,7 @@ fn render_panel(this: &Downloads, view: gpui::WeakEntity<Downloads>, cx: &App) -
         .child(div().flex().flex_none().items_center().gap_0p5().children(actions));
 
     let tasks: Vec<&DownloadTask> = this.tasks.iter().rev().collect();
+    let body_room = (f32::from(window.viewport_size().height) - 96.).clamp(320., 640.);
     let body = if tasks.is_empty() {
         div()
             .flex()
@@ -837,7 +845,7 @@ fn render_panel(this: &Downloads, view: gpui::WeakEntity<Downloads>, cx: &App) -
             .items_center()
             .justify_center()
             .gap_2()
-            .h(px(360.))
+            .h(px(body_room - 49.))
             .text_color(muted)
             .child(widgets::icon("Download04Icon").size(px(32.)).text_color(muted.opacity(0.4)))
             .child(div().text_sm().child(t("download.empty")))
@@ -845,7 +853,7 @@ fn render_panel(this: &Downloads, view: gpui::WeakEntity<Downloads>, cx: &App) -
     } else {
         div()
             .id("downloads-list")
-            .max_h(px(430.))
+            .max_h(px((body_room - 49.).max(160.)))
             .overflow_y_scroll()
             .p_3()
             .flex()
@@ -855,7 +863,7 @@ fn render_panel(this: &Downloads, view: gpui::WeakEntity<Downloads>, cx: &App) -
             .into_any_element()
     };
 
-    div().w_full().flex().flex_col().child(head).child(body).into_any_element()
+    div().w_full().max_h(px(body_room)).flex().flex_col().child(head).child(body).into_any_element()
 }
 
 fn render_task(task: &DownloadTask, view: gpui::WeakEntity<Downloads>, cx: &App) -> AnyElement {
@@ -1160,10 +1168,10 @@ fn render_task(task: &DownloadTask, view: gpui::WeakEntity<Downloads>, cx: &App)
 }
 
 impl gpui::Render for Downloads {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = cx.entity().downgrade();
         let this: &Downloads = self;
-        render_panel(this, view, cx)
+        render_panel(this, view, window, cx)
     }
 }
 
